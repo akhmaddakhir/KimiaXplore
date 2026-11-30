@@ -42,20 +42,6 @@ class TeacherTutorView extends GetView<TeacherTutorController> {
                   children: [
                     Row(
                       children: [
-                        if (Navigator.canPop(context)) ...[
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => Get.back<void>(),
-                            child: const Padding(
-                              padding: EdgeInsets.only(right: 10),
-                              child: Icon(
-                                Icons.arrow_back_rounded,
-                                color: Colors.white,
-                                size: 26,
-                              ),
-                            ),
-                          ),
-                        ],
                         Text(
                           'Guru Tutor',
                           style: AppTypography.heading1.copyWith(

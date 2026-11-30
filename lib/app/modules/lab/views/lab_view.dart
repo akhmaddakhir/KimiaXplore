@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
 import '../../../models/ai_generated_study_item.dart';
@@ -9,6 +8,7 @@ import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../../../widgets/app_button.dart';
+import '../../../widgets/app_main_header.dart';
 import '../controllers/lab_controller.dart';
 import '../models/simulation_model.dart';
 
@@ -25,68 +25,34 @@ class LabView extends GetView<LabController> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          // 1. Header biru atas ala Duolingo Latihan
-          Container(
-            width: double.infinity,
-            color: AppColors.blue500,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
+          // 1. AppBar ala Home tanpa isi di bagian kanan
+          const SafeArea(
+            bottom: false,
+            child: AppMainHeader(title: 'Latihan'),
+          ),
+
+          // 2. Daftar Latihan Keahlian & Simulasi Lab
+          Expanded(
+            child: RefreshIndicator(
+              color: AppColors.blue500,
+              onRefresh: () async {
+                await Future.wait([
+                  controller.loadSimulations(),
+                  controller.loadAiStudyHistory(),
+                ]);
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.xl,
-                  AppSpacing.md,
+                  AppSpacing.sm,
                   AppSpacing.xl,
-                  AppSpacing.xl,
+                  AppSpacing.xxxl,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Row judul "Latihan" + maskot di kanan
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Row(
-                          children: [
-                            if (Navigator.canPop(context)) ...[
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => Get.back<void>(),
-                                child: const Padding(
-                                  padding: EdgeInsets.only(right: 10),
-                                  child: Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: Colors.white,
-                                    size: 26,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            Text(
-                              'Latihan',
-                              style: AppTypography.heading1.copyWith(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const Spacer(),
-                            const SizedBox(width: 76, height: 48),
-                          ],
-                        ),
-                        Positioned(
-                          right: 4,
-                          bottom: -14,
-                          child: SvgPicture.asset(
-                            'assets/images/app_mascot.svg',
-                            width: 76,
-                            height: 76,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    // Card CTA utama di dalam header biru
+                    // Card CTA utama
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -94,7 +60,7 @@ class LabView extends GetView<LabController> {
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: AppColors.blue700.withValues(alpha: 0.15),
+                          color: AppColors.border,
                           width: 1.5,
                         ),
                       ),
@@ -124,33 +90,7 @@ class LabView extends GetView<LabController> {
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // 2. Daftar Latihan Keahlian & Simulasi Lab
-          Expanded(
-            child: RefreshIndicator(
-              color: AppColors.blue500,
-              onRefresh: () async {
-                await Future.wait([
-                  controller.loadSimulations(),
-                  controller.loadAiStudyHistory(),
-                ]);
-              },
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.xl,
-                  AppSpacing.xl,
-                  AppSpacing.xxxl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    const SizedBox(height: AppSpacing.xl),
                     Text(
                       'LATIHAN KEAHLIAN',
                       style: AppTypography.caption.copyWith(

@@ -6,7 +6,6 @@ import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
-import '../../main/controllers/main_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../widgets/profile_learning_stats.dart';
 import '../widgets/profile_stat_badge_card.dart';
@@ -42,28 +41,7 @@ class ProfileView extends GetView<ProfileController> {
                       ),
                       child: Row(
                         children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              if (Navigator.canPop(context)) {
-                                Get.back<void>();
-                              } else if (Get.isRegistered<MainController>()) {
-                                Get.find<MainController>().closeMorePage();
-                              }
-                            },
-                            child: const SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Icon(
-                                  Icons.arrow_back_rounded,
-                                  color: AppColors.textDark,
-                                  size: 26,
-                                ),
-                              ),
-                            ),
-                          ),
+                          const SizedBox(width: 36, height: 36),
                           Expanded(
                             child: Text(
                               controller.userName.value,
