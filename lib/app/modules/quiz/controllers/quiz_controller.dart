@@ -97,12 +97,23 @@ class QuizController extends GetxController {
     if (arguments is ActivityNavigation) {
       topic.value = arguments.topic;
       entryPoint = arguments.entryPoint;
+      loadQuestions();
+      _markQuizOpened();
     } else if (arguments is TopicModel) {
       topic.value = arguments;
+      loadQuestions();
+      _markQuizOpened();
+    } else if (arguments is List<QuizQuestionModel>) {
+      questions.assignAll(arguments);
+      currentQuestionIndex.value = 0;
+      selectedOptionIndex.value = null;
+      selectedAnswers.clear();
+      isAnswerChecked.value = false;
+      isAnswerCorrect.value = false;
+      score.value = 0;
+    } else {
+      loadQuestions();
     }
-
-    loadQuestions();
-    _markQuizOpened();
   }
 
   Future<void> loadQuestions() async {

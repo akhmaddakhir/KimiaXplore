@@ -1,59 +1,34 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:get/get.dart';
 
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../../../widgets/app_detail_header.dart';
-import '../controllers/teacher_tutor_controller.dart';
 import '../models/teacher_lesson_model.dart';
 
 class TeacherVideoDetailView extends StatefulWidget {
   final TeacherLessonModel lesson;
+  final int initialTab;
 
-  const TeacherVideoDetailView({super.key, required this.lesson});
+  const TeacherVideoDetailView({
+    super.key,
+    required this.lesson,
+    this.initialTab = 0,
+  });
 
   @override
   State<TeacherVideoDetailView> createState() => _TeacherVideoDetailViewState();
 }
 
 class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
-  final TeacherTutorController _controller = Get.find<TeacherTutorController>();
-
-  bool _isPlaying = false;
   double _currentSeconds = 0;
-  double _speed = 1.0;
-  int _activeTab = 0; // 0 = Chapter, 1 = Rangkuman, 2 = Cek Paham
-  int? _selectedQuizOption;
-  Timer? _timer;
+  late int _activeTab; // 0 = Chapter, 1 = Rangkuman
 
   @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _togglePlay() {
-    setState(() => _isPlaying = !_isPlaying);
-    _timer?.cancel();
-    if (_isPlaying) {
-      _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
-        if (!mounted) return;
-        setState(() {
-          _currentSeconds += 0.5 * _speed;
-          if (_currentSeconds >= widget.lesson.durationSeconds) {
-            _currentSeconds = widget.lesson.durationSeconds.toDouble();
-            _isPlaying = false;
-            _timer?.cancel();
-            _controller.markAsWatched(widget.lesson.id);
-          }
-        });
-      });
-    }
+  void initState() {
+    super.initState();
+    _activeTab = widget.initialTab.clamp(0, 1);
   }
 
   void _jumpToSeconds(int seconds) {
@@ -62,29 +37,7 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
         0,
         widget.lesson.durationSeconds.toDouble(),
       );
-      if (!_isPlaying) {
-        _togglePlay();
-      }
     });
-  }
-
-  void _cycleSpeed() {
-    setState(() {
-      if (_speed == 1.0) {
-        _speed = 1.25;
-      } else if (_speed == 1.25) {
-        _speed = 1.5;
-      } else {
-        _speed = 1.0;
-      }
-    });
-  }
-
-  String _formatTime(double totalSeconds) {
-    final sec = totalSeconds.floor();
-    final m = (sec ~/ 60).toString().padLeft(2, '0');
-    final s = (sec % 60).toString().padLeft(2, '0');
-    return '$m:$s';
   }
 
   @override
@@ -99,57 +52,8 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
           children: [
             AppDetailHeader(
               title: lesson.isPracticeVideo ? 'Pembahasan Soal' : 'Video Konsep',
-              actions: [
-                Obx(() {
-                  final watched = _controller.isWatched(lesson.id);
-                  return GestureDetector(
-                    onTap: () => _controller.markAsWatched(lesson.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: watched ? AppColors.green50 : AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: watched
-                              ? AppColors.green500
-                              : AppColors.border,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            watched
-                                ? Icons.check_circle_rounded
-                                : Icons.check_circle_outline_rounded,
-                            size: 16,
-                            color: watched
-                                ? AppColors.green700
-                                : AppColors.textMedium,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            watched ? 'Selesai' : 'Tandai',
-                            style: AppTypography.caption.copyWith(
-                              color: watched
-                                  ? AppColors.green700
-                                  : AppColors.textMedium,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              ],
             ),
-            // Player 16:9 bersih
+            // Kotak placeholder video 16:9
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: AspectRatio(
@@ -158,110 +62,6 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
                   decoration: BoxDecoration(
                     color: const Color(0xFF18222D),
                     borderRadius: BorderRadius.circular(16),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SvgPicture.asset(
-                              lesson.teacherAvatar,
-                              width: 56,
-                              height: 56,
-                            ),
-                            const SizedBox(height: 12),
-                            GestureDetector(
-                              onTap: _togglePlay,
-                              child: Container(
-                                width: 52,
-                                height: 52,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.blue500,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  _isPlaying
-                                      ? Icons.pause_rounded
-                                      : Icons.play_arrow_rounded,
-                                  color: Colors.white,
-                                  size: 32,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 8,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                trackHeight: 3,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 6,
-                                ),
-                                overlayShape: SliderComponentShape.noOverlay,
-                              ),
-                              child: Slider(
-                                value: _currentSeconds,
-                                max: lesson.durationSeconds.toDouble(),
-                                activeColor: AppColors.blue500,
-                                inactiveColor: Colors.white.withValues(
-                                  alpha: 0.25,
-                                ),
-                                onChanged: (val) =>
-                                    setState(() => _currentSeconds = val),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Text(
-                                  '${_formatTime(_currentSeconds)} / ${lesson.duration}',
-                                  style: const TextStyle(
-                                    fontFamily: AppTypography.fontFamily,
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const Spacer(),
-                                GestureDetector(
-                                  onTap: _cycleSpeed,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.16,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      '${_speed}x',
-                                      style: const TextStyle(
-                                        fontFamily: AppTypography.fontFamily,
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ),
@@ -299,6 +99,17 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
                       ),
                     ],
                   ),
+                  if (lesson.summaryPoints.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      lesson.summaryPoints.first,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textMedium,
+                        fontSize: 13.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -316,11 +127,6 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
                     label: 'Rangkuman',
                     selected: _activeTab == 1,
                     onTap: () => setState(() => _activeTab = 1),
-                  ),
-                  _DetailTab(
-                    label: 'Cek Paham',
-                    selected: _activeTab == 2,
-                    onTap: () => setState(() => _activeTab = 2),
                   ),
                 ],
               ),
@@ -415,8 +221,7 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
       );
     }
 
-    if (_activeTab == 1) {
-      return Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
@@ -484,100 +289,6 @@ class _TeacherVideoDetailViewState extends State<TeacherVideoDetailView> {
           ],
         ],
       );
-    }
-
-    final quiz = lesson.miniQuiz;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          quiz.question,
-          style: AppTypography.bodySmall.copyWith(
-            color: AppColors.textDark,
-            fontWeight: FontWeight.w800,
-            fontSize: 15,
-            height: 1.35,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        for (int i = 0; i < quiz.options.length; i++) ...[
-          Builder(
-            builder: (context) {
-              final isSelected = _selectedQuizOption == i;
-              final isCorrect = i == quiz.correctIndex;
-              final showResult = _selectedQuizOption != null;
-
-              Color borderColor = AppColors.border;
-              Color bgColor = AppColors.surface;
-              if (showResult && isCorrect) {
-                borderColor = AppColors.green500;
-                bgColor = AppColors.green50;
-              } else if (showResult && isSelected && !isCorrect) {
-                borderColor = AppColors.red500;
-                bgColor = AppColors.red50;
-              }
-
-              return GestureDetector(
-                onTap: () {
-                  setState(() => _selectedQuizOption = i);
-                  if (isCorrect) {
-                    _controller.markAsWatched(lesson.id);
-                  }
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: borderColor, width: 1.5),
-                  ),
-                  child: Text(
-                    quiz.options[i],
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textDark,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-        if (_selectedQuizOption != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: _selectedQuizOption == quiz.correctIndex
-                  ? AppColors.green50
-                  : AppColors.yellow50,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _selectedQuizOption == quiz.correctIndex
-                    ? AppColors.green500
-                    : AppColors.orange,
-                width: 1.5,
-              ),
-            ),
-            child: Text(
-              quiz.explanation,
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.textDark,
-                fontSize: 13.5,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
   }
 }
 

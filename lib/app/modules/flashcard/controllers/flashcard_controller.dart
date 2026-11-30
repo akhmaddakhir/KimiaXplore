@@ -101,6 +101,9 @@ class FlashcardController extends GetxController {
       _topic = arguments.topic;
     } else if (arguments is TopicModel) {
       _topic = arguments;
+    } else if (arguments is List<FlashcardModel>) {
+      initializeFlashcards(arguments);
+      return;
     }
 
     final topic = _topic;

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
+import '../../../models/ai_generated_study_item.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../widgets/app_button.dart';
 import '../../../widgets/app_main_header.dart';
 import '../controllers/ai_tutor_controller.dart';
 import '../widgets/ai_chat_bubble.dart';
@@ -175,9 +178,192 @@ class AiTutorView extends GetView<AiTutorController> {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              _GeneratorActionChip(
+                icon: Icons.quiz_outlined,
+                label: isEn ? 'Create AI Quiz' : 'Buat Kuis AI',
+                onTap: () => _showStudyGeneratorSheet(AiStudyType.quiz),
+              ),
+              _GeneratorActionChip(
+                icon: Icons.style_outlined,
+                label: isEn ? 'Create AI Flashcard' : 'Buat Flashcard AI',
+                onTap: () => _showStudyGeneratorSheet(AiStudyType.flashcard),
+              ),
+            ],
+          ),
         ],
       ),
       ),
+    );
+  }
+
+  void _showStudyGeneratorSheet(AiStudyType initialType) {
+    final sourceController = TextEditingController();
+    AiStudyType selectedType = initialType;
+
+    Get.bottomSheet(
+      StatefulBuilder(
+        builder: (context, setModalState) {
+          return Container(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.xl,
+              MediaQuery.of(context).viewInsets.bottom + AppSpacing.xl,
+            ),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Buat Latihan dari Materi',
+                    style: AppTypography.heading2.copyWith(
+                      color: AppColors.textDark,
+                      fontSize: 19,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () =>
+                              setModalState(() => selectedType = AiStudyType.quiz),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: selectedType == AiStudyType.quiz
+                                  ? AppColors.blue50
+                                  : AppColors.background,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: selectedType == AiStudyType.quiz
+                                    ? AppColors.blue500
+                                    : AppColors.border,
+                                width: 1.5,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Kuis (5 Soal)',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: selectedType == AiStudyType.quiz
+                                    ? AppColors.blue500
+                                    : AppColors.textMedium,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(
+                            () => selectedType = AiStudyType.flashcard,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: selectedType == AiStudyType.flashcard
+                                  ? AppColors.blue50
+                                  : AppColors.background,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: selectedType == AiStudyType.flashcard
+                                    ? AppColors.blue500
+                                    : AppColors.border,
+                                width: 1.5,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Flashcard (5 Kartu)',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: selectedType == AiStudyType.flashcard
+                                    ? AppColors.blue500
+                                    : AppColors.textMedium,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: sourceController,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      hintText:
+                          'Tempel catatan materi atau tulis topik kimia (misal: Hukum Hess dan Entalpi Reaksi)',
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.blue500,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton.primary(
+                    label: 'Buatkan Sekarang',
+                    onPressed: () {
+                      final text = sourceController.text.trim();
+                      if (text.isEmpty) {
+                        Get.snackbar(
+                          'Sumber Kosong',
+                          'Masukkan materi atau topik terlebih dahulu.',
+                          snackPosition: SnackPosition.BOTTOM,
+                        );
+                        return;
+                      }
+                      Get.back<void>();
+                      controller.generateStudyFromSource(
+                        type: selectedType,
+                        sourceText: text,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+      isScrollControlled: true,
     );
   }
 
@@ -214,13 +400,72 @@ class AiTutorView extends GetView<AiTutorController> {
 
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: AiChatBubble(
-              message: message.text,
-              isUser: message.isUser,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AiChatBubble(
+                  message: message.text,
+                  isUser: message.isUser,
+                ),
+                if (!message.isUser && message.studyItemId != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  AppButton.primary(
+                    label: message.studyType == AiStudyType.flashcard
+                        ? 'Buka Flashcard'
+                        : 'Buka Kuis',
+                    width: 180,
+                    height: 44,
+                    onPressed: () =>
+                        controller.openGeneratedStudy(message.studyItemId!),
+                  ),
+                ],
+              ],
             ),
           );
         },
       );
     });
+  }
+}
+
+class _GeneratorActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _GeneratorActionChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.blue50,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: AppColors.blue100, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: AppColors.blue500, size: 17),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.blue700,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

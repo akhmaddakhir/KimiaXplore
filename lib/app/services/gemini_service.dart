@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/ai_generated_study_item.dart';
 import '../modules/ai_tutor/models/ai_chat_message.dart';
+import '../modules/flashcard/models/flashcard_model.dart';
+import '../modules/quiz/models/quiz_question_model.dart';
 
 class GeminiService {
   List<String> get _candidateModels {
@@ -47,6 +50,180 @@ class GeminiService {
         .map((message) => message.toGeminiContent())
         .toList();
 
+    return _requestGemini(
+      systemInstruction: _buildSystemInstruction(language),
+      contents: contents,
+      language: language,
+      maxOutputTokens: 1024,
+    );
+  }
+
+  Future<AiGeneratedStudyItem> generateStudySet({
+    required AiStudyType type,
+    required String sourceText,
+    int count = 5,
+    required String language,
+  }) async {
+    final trimmed = sourceText.trim();
+    if (trimmed.isEmpty) {
+      throw GeminiException(
+        language == 'EN'
+            ? 'Please enter source material first.'
+            : 'Masukkan sumber materi atau topik terlebih dahulu.',
+      );
+    }
+
+    final isQuiz = type == AiStudyType.quiz;
+    final systemPrompt = isQuiz
+        ? 'Kamu adalah pembuat soal kimia KimiaXplore. Buat tepat $count soal pilihan ganda berdasarkan sumber materi pengguna. '
+            'Balas HANYA JSON valid tanpa markdown fence (```) dengan format: '
+            '{"title":"Judul singkat topik","questions":[{"question":"...","options":["A","B","C","D"],"correctIndex":0,"explanation":"..."}]}. '
+            'Pastikan correctIndex adalah integer 0..3 dan setiap soal punya 4 opsi.'
+        : 'Kamu adalah pembuat flashcard kimia KimiaXplore. Buat tepat $count kartu flashcard berdasarkan sumber materi pengguna. '
+            'Balas HANYA JSON valid tanpa markdown fence (```) dengan format: '
+            '{"title":"Judul singkat topik","flashcards":[{"front":"Istilah/Pertanyaan singkat","back":"Penjelasan ringkas & jelas","hint":"Petunjuk singkat"}]}.';
+
+    final raw = await _requestGemini(
+      systemInstruction: systemPrompt,
+      contents: [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': 'Bahasa: $language\n\nSumber materi:\n$trimmed'},
+          ],
+        },
+      ],
+      language: language,
+      maxOutputTokens: 2048,
+    );
+
+    final cleaned = _stripJsonFences(raw);
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(cleaned);
+    } catch (_) {
+      throw GeminiException(
+        language == 'EN'
+            ? 'Could not parse AI study output. Try again.'
+            : 'Hasil dari AI belum rapi formatnya. Coba ulangi lagi.',
+      );
+    }
+
+    if (decoded is! Map<String, dynamic>) {
+      throw GeminiException(
+        language == 'EN'
+            ? 'Invalid AI study format.'
+            : 'Format hasil AI tidak valid.',
+      );
+    }
+
+    final id = 'ai_${type.name}_${DateTime.now().millisecondsSinceEpoch}';
+    final title = (decoded['title']?.toString().trim().isNotEmpty == true)
+        ? decoded['title'].toString().trim()
+        : (trimmed.length > 34 ? '${trimmed.substring(0, 31)}...' : trimmed);
+
+    if (isQuiz) {
+      final rawList = decoded['questions'] as List<dynamic>? ?? [];
+      final questions = <QuizQuestionModel>[];
+      for (int i = 0; i < rawList.length; i++) {
+        final item = rawList[i];
+        if (item is! Map<String, dynamic>) continue;
+        final options = (item['options'] as List<dynamic>? ?? [])
+            .map((e) => e.toString())
+            .toList();
+        if (options.length < 2) continue;
+        final rawIdx = item['correctIndex'] is int
+            ? item['correctIndex'] as int
+            : int.tryParse(item['correctIndex']?.toString() ?? '0') ?? 0;
+        questions.add(
+          QuizQuestionModel(
+            id: '${id}_q$i',
+            question: item['question']?.toString() ?? '',
+            options: options,
+            correctOptionIndex: rawIdx.clamp(0, options.length - 1),
+            explanation: item['explanation']?.toString() ?? '',
+          ),
+        );
+      }
+
+      if (questions.isEmpty) {
+        throw GeminiException(
+          language == 'EN'
+              ? 'No quiz questions were generated.'
+              : 'Soal kuis gagal dibuat dari materi tersebut.',
+        );
+      }
+
+      return AiGeneratedStudyItem(
+        id: id,
+        title: title,
+        type: AiStudyType.quiz,
+        createdAt: DateTime.now(),
+        questions: questions,
+      );
+    }
+
+    final rawCards = decoded['flashcards'] as List<dynamic>? ?? [];
+    final flashcards = <FlashcardModel>[];
+    for (int i = 0; i < rawCards.length; i++) {
+      final item = rawCards[i];
+      if (item is! Map<String, dynamic>) continue;
+      flashcards.add(
+        FlashcardModel(
+          id: '${id}_c$i',
+          question: item['front']?.toString() ?? '',
+          answer: item['back']?.toString() ?? '',
+          hint: item['hint']?.toString(),
+        ),
+      );
+    }
+
+    if (flashcards.isEmpty) {
+      throw GeminiException(
+        language == 'EN'
+            ? 'No flashcards were generated.'
+            : 'Flashcard gagal dibuat dari materi tersebut.',
+      );
+    }
+
+    return AiGeneratedStudyItem(
+      id: id,
+      title: title,
+      type: AiStudyType.flashcard,
+      createdAt: DateTime.now(),
+      flashcards: flashcards,
+    );
+  }
+
+  String _stripJsonFences(String raw) {
+    var text = raw.trim();
+    if (text.startsWith('```')) {
+      final firstNewline = text.indexOf('\n');
+      if (firstNewline != -1) {
+        text = text.substring(firstNewline + 1);
+      }
+      if (text.endsWith('```')) {
+        text = text.substring(0, text.length - 3);
+      }
+    }
+    return text.trim();
+  }
+
+  Future<String> _requestGemini({
+    required String systemInstruction,
+    required List<Map<String, dynamic>> contents,
+    required String language,
+    required int maxOutputTokens,
+  }) async {
+    final apiKey = _apiKey;
+    if (apiKey.isEmpty) {
+      throw GeminiException(
+        language == 'EN'
+            ? 'GEMINI_API_KEY is not configured in .env.'
+            : 'GEMINI_API_KEY belum dikonfigurasi di file .env.',
+      );
+    }
+
     final models = _candidateModels;
 
     for (var i = 0; i < models.length; i++) {
@@ -66,11 +243,11 @@ class GeminiService {
               body: jsonEncode({
                 'systemInstruction': {
                   'parts': [
-                    {'text': _buildSystemInstruction(language)},
+                    {'text': systemInstruction},
                   ],
                 },
                 'contents': contents,
-                'generationConfig': {'maxOutputTokens': 1024},
+                'generationConfig': {'maxOutputTokens': maxOutputTokens},
               }),
             )
             .timeout(const Duration(seconds: 30));

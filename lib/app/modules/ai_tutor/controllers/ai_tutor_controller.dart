@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../models/ai_generated_study_item.dart';
 import '../../../routes/app_routes.dart';
 import '../../../services/ai_chat_history_service.dart';
+import '../../../services/ai_generated_study_service.dart';
 import '../../../services/app_language_service.dart';
 import '../../../services/gemini_service.dart';
+import '../../lab/controllers/lab_controller.dart';
 import '../models/ai_chat_message.dart';
 import '../models/ai_chat_session.dart';
 
 class AiTutorController extends GetxController {
   final GeminiService _geminiService = GeminiService();
   final AiChatHistoryService _historyService = AiChatHistoryService();
+  final AiGeneratedStudyService _studyService = AiGeneratedStudyService();
   final AppLanguageService _languageService = Get.find<AppLanguageService>();
 
   final messages = <AiChatMessage>[].obs;
@@ -173,5 +177,103 @@ class AiTutorController extends GetxController {
   void openHistory() {
     loadHistory();
     Get.toNamed(AppRoutes.aiChatHistory);
+  }
+
+  Future<void> generateStudyFromSource({
+    required AiStudyType type,
+    required String sourceText,
+    int count = 5,
+  }) async {
+    final trimmed = sourceText.trim();
+    if (trimmed.isEmpty || isSending.value) return;
+
+    if (chatLanguage.value == null) {
+      chatLanguage.value = _languageService.selectedLanguage.value;
+    }
+    final language = chatLanguage.value ?? 'ID';
+
+    final typeLabel = type == AiStudyType.quiz ? 'Kuis' : 'Flashcard';
+    if (currentSessionId.value == null) {
+      currentSessionId.value =
+          'session_${DateTime.now().millisecondsSinceEpoch}';
+      final preview = trimmed.replaceAll('\n', ' ').trim();
+      final shortText =
+          preview.length > 26 ? '${preview.substring(0, 23)}...' : preview;
+      currentSessionTitle.value = '$typeLabel: $shortText';
+    }
+
+    messages.add(
+      AiChatMessage(
+        text: 'Buatkan $typeLabel dari materi:\n$trimmed',
+        isUser: true,
+      ),
+    );
+    isChatOpen.value = true;
+    await _persistCurrentSession();
+
+    isSending.value = true;
+    try {
+      final item = await _geminiService.generateStudySet(
+        type: type,
+        sourceText: trimmed,
+        count: count,
+        language: language,
+      );
+
+      await _studyService.saveItem(item);
+      if (Get.isRegistered<LabController>()) {
+        Get.find<LabController>().loadAiStudyHistory();
+      }
+
+      final unitLabel = type == AiStudyType.quiz ? 'soal kuis' : 'flashcard';
+      messages.add(
+        AiChatMessage(
+          text:
+              'Berhasil membuat ${item.itemCount} $unitLabel untuk "${item.title}". Riwayatnya juga sudah tersimpan di Pusat Latihan.',
+          isUser: false,
+          studyItemId: item.id,
+          studyType: item.type,
+          studyTitle: item.title,
+        ),
+      );
+      await _persistCurrentSession();
+    } on GeminiException catch (error) {
+      messages.add(
+        AiChatMessage(
+          text: 'Kimi belum bisa membuat $typeLabel.\n\n${error.message}',
+          isUser: false,
+        ),
+      );
+      await _persistCurrentSession();
+    } catch (error) {
+      messages.add(
+        AiChatMessage(
+          text: 'Terjadi kendala saat membuat $typeLabel: $error',
+          isUser: false,
+        ),
+      );
+      await _persistCurrentSession();
+    } finally {
+      isSending.value = false;
+    }
+  }
+
+  Future<void> openGeneratedStudy(String studyItemId) async {
+    final item = await _studyService.getItemById(studyItemId);
+    if (item == null) {
+      Get.snackbar(
+        'Tidak Ditemukan',
+        'Data latihan ini sudah dihapus dari riwayat.',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+      return;
+    }
+
+    if (item.type == AiStudyType.quiz) {
+      Get.toNamed(AppRoutes.quiz, arguments: item.questions);
+    } else {
+      Get.toNamed(AppRoutes.flashcard, arguments: item.flashcards);
+    }
   }
 }

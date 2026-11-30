@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../widgets/app_button.dart';
 import '../../../widgets/app_detail_header.dart';
 import '../controllers/shop_controller.dart';
 import '../widgets/pricing_package_card.dart';
@@ -99,7 +100,7 @@ class ShopPackagesView extends GetView<ShopController> {
                 }),
               ),
             ),
-            // Tombol Beli di bawah (tanpa maskot di atasnya)
+            // Tombol Beli di bawah (pakai AppButton.primary)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.xl,
@@ -109,43 +110,9 @@ class ShopPackagesView extends GetView<ShopController> {
               ),
               child: Obx(() {
                 final loading = controller.isLoading.value;
-                return SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: GestureDetector(
-                    onTap: loading ? null : controller.subscribeCurrentPackage,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.blue500,
-                        borderRadius: BorderRadius.circular(16),
-                        border: const Border(
-                          bottom: BorderSide(
-                            color: AppColors.blue700,
-                            width: 4,
-                          ),
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: loading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Beli',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                    ),
-                  ),
+                return AppButton.primary(
+                  label: loading ? 'Memproses...' : 'Beli',
+                  onPressed: loading ? null : controller.subscribeCurrentPackage,
                 );
               }),
             ),

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../widgets/app_button.dart';
 import '../../../widgets/app_main_header.dart';
 import '../controllers/shop_controller.dart';
 import '../models/premium_benefit_model.dart';
@@ -61,29 +62,9 @@ class ShopView extends GetView<ShopController> {
                 AppSpacing.xl,
                 AppSpacing.lg,
               ),
-              child: GestureDetector(
-                onTap: () => Get.to(() => const ShopPackagesView()),
-                child: Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.blue500,
-                    borderRadius: BorderRadius.circular(16),
-                    border: const Border(
-                      bottom: BorderSide(color: AppColors.blue700, width: 4),
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    'Lanjut',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
+              child: AppButton.primary(
+                label: 'Lanjut',
+                onPressed: () => Get.to(() => const ShopPackagesView()),
               ),
             ),
           ],
