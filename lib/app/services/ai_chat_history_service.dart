@@ -21,8 +21,13 @@ class AiChatHistoryService {
           .map((item) => AiChatSession.fromJson(item as Map<String, dynamic>))
           .toList();
 
-      // Sort newest first
-      sessions.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      // Sort pinned first, then newest first
+      sessions.sort((a, b) {
+        if (a.isPinned != b.isPinned) {
+          return a.isPinned ? -1 : 1;
+        }
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
       return sessions;
     } catch (e) {
       debugPrint('Error getting AI chat history: $e');
@@ -42,7 +47,12 @@ class AiChatHistoryService {
         sessions.insert(0, session);
       }
 
-      sessions.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      sessions.sort((a, b) {
+        if (a.isPinned != b.isPinned) {
+          return a.isPinned ? -1 : 1;
+        }
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
 
       final encoded = jsonEncode(sessions.map((s) => s.toJson()).toList());
       await prefs.setString(_storageKey, encoded);

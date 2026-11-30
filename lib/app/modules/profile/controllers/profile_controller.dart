@@ -48,7 +48,11 @@ class ProfileController extends GetxController {
 
   final completedTopics = 0.obs;
   final totalBadges = 0.obs;
+  final streakCount = 0.obs;
+  final quizAccuracy = 0.obs;
+  final selectedChartPeriod = 'week'.obs;
 
+  final _rawProgress = <Map<String, dynamic>>[].obs;
   final activities = <ProfileActivityModel>[].obs;
 
   @override
@@ -66,7 +70,7 @@ class ProfileController extends GetxController {
 
     try {
       final doc = await _supabase
-          .from('profiles')
+          .from('user')
           .select()
           .eq('id', user.id)
           .maybeSingle();
@@ -76,6 +80,13 @@ class ProfileController extends GetxController {
         if (dbName != null && dbName.isNotEmpty) {
           userName.value = dbName;
           usernameController.text = dbName;
+        }
+
+        final dbStreak = doc['current_streak'];
+        if (dbStreak is int) {
+          streakCount.value = dbStreak;
+        } else if (dbStreak != null) {
+          streakCount.value = int.tryParse(dbStreak.toString()) ?? 0;
         }
 
         final status = doc['status']?.toString();
@@ -159,11 +170,15 @@ class ProfileController extends GetxController {
       final progress = await _progressService.getUserProgress();
       final topics = await _contentService.getTopics();
 
+      _rawProgress.assignAll(progress);
+      _calculateQuizAccuracy(progress);
       await _calculateCompletedTopics(progress, topics);
       await _buildActivities(progress, topics);
 
       totalBadges.value = 0;
     } catch (_) {
+      _rawProgress.clear();
+      quizAccuracy.value = 0;
       completedTopics.value = 0;
       activities.clear();
       totalBadges.value = 0;
@@ -217,6 +232,113 @@ class ProfileController extends GetxController {
     }
 
     completedTopics.value = totalCompleted;
+  }
+
+  void _calculateQuizAccuracy(List<Map<String, dynamic>> progress) {
+    final quizScores = progress
+        .where((item) => item['activity_type'] == 'quiz' && item['score'] != null)
+        .map((item) => _toInt(item['score']))
+        .toList();
+
+    if (quizScores.isEmpty) {
+      quizAccuracy.value = 0;
+      return;
+    }
+
+    final total = quizScores.fold<int>(0, (sum, s) => sum + s);
+    quizAccuracy.value = (total / quizScores.length).round().clamp(0, 100);
+  }
+
+  void setChartPeriod(String period) {
+    selectedChartPeriod.value = period;
+  }
+
+  String get chartSubtitle {
+    final now = DateTime.now();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    const fullMonths = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+
+    switch (selectedChartPeriod.value) {
+      case 'month':
+        return '${fullMonths[now.month - 1]} ${now.year}';
+      case 'year':
+        return '${now.year}';
+      case 'week':
+      default:
+        final start = now.subtract(Duration(days: now.weekday - 1));
+        final end = start.add(const Duration(days: 6));
+        return '${start.day} ${months[start.month - 1]} – ${end.day} ${months[end.month - 1]}';
+    }
+  }
+
+  List<({String label, int value})> get chartBars {
+    final now = DateTime.now();
+    final completedDates = <DateTime>[];
+
+    for (final item in _rawProgress) {
+      if (item['is_completed'] != true) continue;
+      final rawDate = item['completed_at'] ?? item['updated_at'];
+      if (rawDate == null) continue;
+      final parsed = DateTime.tryParse(rawDate.toString())?.toLocal();
+      if (parsed != null) {
+        completedDates.add(parsed);
+      }
+    }
+
+    switch (selectedChartPeriod.value) {
+      case 'month':
+        final counts = [0, 0, 0, 0];
+        for (final dt in completedDates) {
+          if (dt.year == now.year && dt.month == now.month) {
+            final weekIdx = ((dt.day - 1) ~/ 7).clamp(0, 3);
+            counts[weekIdx]++;
+          }
+        }
+        return [
+          (label: 'M1', value: counts[0]),
+          (label: 'M2', value: counts[1]),
+          (label: 'M3', value: counts[2]),
+          (label: 'M4', value: counts[3]),
+        ];
+      case 'year':
+        const labels = [
+          'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+          'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+        ];
+        final counts = List<int>.filled(12, 0);
+        for (final dt in completedDates) {
+          if (dt.year == now.year) {
+            counts[dt.month - 1]++;
+          }
+        }
+        return List.generate(
+          12,
+          (i) => (label: labels[i], value: counts[i]),
+        );
+      case 'week':
+      default:
+        const dayLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+        final monday = DateTime(now.year, now.month, now.day)
+            .subtract(Duration(days: now.weekday - 1));
+        final sundayEnd = monday.add(const Duration(days: 7));
+        final counts = List<int>.filled(7, 0);
+
+        for (final dt in completedDates) {
+          if (!dt.isBefore(monday) && dt.isBefore(sundayEnd)) {
+            counts[dt.weekday - 1]++;
+          }
+        }
+        return List.generate(
+          7,
+          (i) => (label: dayLabels[i], value: counts[i]),
+        );
+    }
   }
 
   Future<void> _buildActivities(
@@ -347,7 +469,7 @@ class ProfileController extends GetxController {
         throw Exception();
       }
 
-      await _supabase.from('profiles').upsert({
+      await _supabase.from('user').upsert({
         'id': response.user!.id,
         'email': response.user!.email,
         'name': username,

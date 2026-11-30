@@ -7,7 +7,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../controllers/profile_controller.dart';
-import '../widgets/profile_activity_card.dart';
+import '../widgets/profile_learning_stats.dart';
 import '../widgets/profile_stat_badge_card.dart';
 import 'edit_avatar_view.dart';
 
@@ -131,22 +131,36 @@ class ProfileView extends GetView<ProfileController> {
                         children: [
                           Expanded(
                             child: ProfileStatBadgeCard(
-                              value: '${controller.completedTopics.value}',
-                              label: 'profile_completed_topics'.tr,
+                              imageAsset: 'assets/icons/streak_icon.svg',
+                              value: '${controller.streakCount.value}',
+                              label: 'Streak',
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: ProfileStatBadgeCard(
+                              imageAsset: 'assets/icons/streak_icon.svg',
+                              value: '${controller.completedTopics.value}',
+                              label: 'Bab Selesai',
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ProfileStatBadgeCard(
+                              imageAsset: 'assets/icons/achievement_icon.svg',
+                              iconSize: 36,
                               value: '${controller.totalBadges.value}',
-                              label: 'profile_total_badges'.tr,
+                              label: 'Achievement',
+                              onTap: () => Get.toNamed(AppRoutes.achievement),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    const ProfileActivityCard(),
+                    const SizedBox(height: 16),
+                    const ProfileQuizAccuracyCard(),
+                    const SizedBox(height: 16),
+                    const ProfileUnitChartCard(),
                     const SizedBox(height: 24),
                   ],
                 ),

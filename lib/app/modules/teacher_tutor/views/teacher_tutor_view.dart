@@ -6,11 +6,8 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
-import '../../../widgets/app_button.dart';
-import '../../../widgets/app_detail_header.dart';
 import '../controllers/teacher_tutor_controller.dart';
 import '../models/teacher_lesson_model.dart';
-import 'teacher_bank_soal_view.dart';
 import 'teacher_chapter_view.dart';
 import 'teacher_video_detail_view.dart';
 
@@ -25,104 +22,138 @@ class TeacherTutorView extends GetView<TeacherTutorController> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-                const AppDetailHeader(title: 'Guru Tutor'),
-                // Search bar full width + Card Bank Soal ala UnitBanner di Home
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xl,
-                    AppSpacing.xs,
-                    AppSpacing.xl,
-                    AppSpacing.sm,
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: AppColors.border,
-                            width: 1.5,
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.search_rounded,
-                              color: AppColors.textMedium,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                onChanged: controller.updateSearch,
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: AppColors.textDark,
-                                  fontSize: 13.5,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: 'Cari materi belajar',
-                                  hintStyle: AppTypography.bodySmall.copyWith(
-                                    color: AppColors.textHint,
-                                    fontSize: 13.5,
-                                  ),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                ),
+      body: Column(
+        children: [
+          // 1. Header biru atas ala Pusat Latihan
+          Container(
+            width: double.infinity,
+            color: AppColors.blue500,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (Navigator.canPop(context)) ...[
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => Get.back<void>(),
+                            child: const Padding(
+                              padding: EdgeInsets.only(right: 10),
+                              child: Icon(
+                                Icons.arrow_back_rounded,
+                                color: Colors.white,
+                                size: 26,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AppButton.primary(
-                          label: 'Bank Soal',
-                          width: 152,
-                          height: 44,
-                          icon: const Icon(
-                            Icons.arrow_forward_rounded,
+                          ),
+                        ],
+                        Text(
+                          'Guru Tutor',
+                          style: AppTypography.heading1.copyWith(
                             color: Colors.white,
-                            size: 18,
-                          ),
-                          onPressed: () => Get.to(
-                            () => const TeacherBankSoalView(),
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Konten utama: Rekomendasi Materi + Daftar Bab
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(
-                      top: AppSpacing.md,
-                      bottom: AppSpacing.xxxl,
+                        const Spacer(),
+                        Material(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () {
+                              Get.snackbar(
+                                'Try Out',
+                                'Fitur Try Out akan segera tersedia!',
+                                snackPosition: SnackPosition.BOTTOM,
+                                margin: const EdgeInsets.all(16),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Try Out',
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.blue500,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: AppColors.blue500,
+                                    size: 15,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 1. Rekomendasi Materi
+                    Obx(() {
+                      if (!controller.showLastWatchedBanner.value) {
+                        return const SizedBox.shrink();
+                      }
+                      final lesson = controller.lastWatchedLesson;
+                      final progress = controller.isWatched(lesson.id)
+                          ? 0.65
+                          : 0.35;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xl),
+                        child: _ContinueLearningBanner(
+                          lesson: lesson,
+                          progress: progress,
+                          onTap: () => Get.to(
+                            () => TeacherVideoDetailView(lesson: lesson),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // 2. Konten utama: Rekomendasi Materi + Daftar Bab
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.xl,
+                bottom: AppSpacing.xxxl,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Rekomendasi Materi
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.xl,
                           ),
                           child: Text(
-                            'Rekomendasi Materi',
+                            'Rekomendasi Video',
                             style: AppTypography.heading2.copyWith(
                               color: AppColors.textDark,
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                            ),
+                            )
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
@@ -167,13 +198,41 @@ class TeacherTutorView extends GetView<TeacherTutorController> {
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.xl,
                           ),
-                          child: Text(
-                            'Daftar Bab',
-                            style: AppTypography.heading2.copyWith(
-                              color: AppColors.textDark,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Daftar Bab',
+                                style: AppTypography.heading2.copyWith(
+                                  color: AppColors.textDark,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {},
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Lihat semua',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: AppColors.textDark,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.textDark,
+                                      size: 18,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
@@ -207,7 +266,6 @@ class TeacherTutorView extends GetView<TeacherTutorController> {
                 ),
               ],
         ),
-      ),
     );
   }
 }
@@ -251,38 +309,15 @@ class _RecommendedVideoCard extends StatelessWidget {
                     right: 6,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                        horizontal: 7,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.textDark.withValues(alpha: 0.78),
+                        color: AppColors.textDark.withValues(alpha: 0.72),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         lesson.duration,
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.textDark.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        lesson.teacherName.split(',').first,
                         style: const TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           color: Colors.white,
@@ -305,6 +340,16 @@ class _RecommendedVideoCard extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
                 height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              lesson.teacherName.split(',').first,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textMedium,
+                fontSize: 11.5,
               ),
             ),
           ],
@@ -352,7 +397,6 @@ class _ChapterProgressCard extends StatelessWidget {
                 color: AppColors.blue50,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(module.icon, color: AppColors.blue500, size: 28),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
@@ -406,6 +450,117 @@ class _ChapterProgressCard extends StatelessWidget {
               Icons.chevron_right_rounded,
               color: AppColors.textMedium,
               size: 24,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ContinueLearningBanner extends StatelessWidget {
+  const _ContinueLearningBanner({
+    required this.lesson,
+    required this.progress,
+    required this.onTap,
+  });
+
+  final TeacherLessonModel lesson;
+  final double progress;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final clampedProgress = progress.clamp(0.0, 1.0);
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 14,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.blue700.withValues(alpha: 0.15),
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: const BoxDecoration(
+                color: AppColors.blue50,
+                shape: BoxShape.circle,
+              ),
+              padding: const EdgeInsets.all(6),
+              child: ClipOval(
+                child: SvgPicture.asset(
+                  lesson.teacherAvatar,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Terakhir ditonton',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textMedium,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    lesson.title,
+                    style: AppTypography.heading2.copyWith(
+                      color: AppColors.textDark,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 7,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.blue50,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: clampedProgress,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.blue500,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Icon(
+              Icons.play_circle_fill_rounded,
+              color: AppColors.blue500,
+              size: 32,
             ),
           ],
         ),

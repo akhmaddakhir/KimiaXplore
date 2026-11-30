@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../theme/app_colors.dart';
@@ -28,35 +29,7 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
       body: SafeArea(
         child: Column(
           children: [
-            Obx(
-              () => AppDetailHeader(
-                title: 'ai_history_title'.tr,
-                actions: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.edit_square,
-                      color: AppColors.textDark,
-                      size: 22,
-                    ),
-                    tooltip: 'ai_history_new_chat'.tr,
-                    onPressed: () {
-                      controller.openNewChat();
-                      Get.back();
-                    },
-                  ),
-                  if (controller.sessions.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.textMedium,
-                        size: 23,
-                      ),
-                      tooltip: 'ai_history_clear_all'.tr,
-                      onPressed: () => _showClearAllDialog(context),
-                    ),
-                ],
-              ),
-            ),
+            AppDetailHeader(title: 'ai_history_title'.tr),
             Expanded(
               child: Obx(() {
                 if (controller.isLoadingHistory.value) {
@@ -147,7 +120,6 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
               .toList();
 
     final language = controller.activeChatLanguage;
-    final groups = _groupSessionsByDate(filtered, language);
 
     return Column(
       children: [
@@ -157,7 +129,7 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
             AppSpacing.xl,
             AppSpacing.xs,
             AppSpacing.xl,
-            AppSpacing.md,
+            AppSpacing.xs,
           ),
           child: Container(
             height: 42,
@@ -219,36 +191,9 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
                     AppSpacing.lg,
                     AppSpacing.xxl,
                   ),
-                  itemCount: groups.length,
-                  itemBuilder: (context, groupIndex) {
-                    final group = groups[groupIndex];
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.sm,
-                            AppSpacing.md,
-                            AppSpacing.sm,
-                            AppSpacing.xs,
-                          ),
-                          child: Text(
-                            group.label,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textMedium,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        for (final session in group.items)
-                          _buildSessionRow(
-                            context,
-                            session,
-                            controller.currentSessionId.value == session.id,
-                          ),
-                      ],
-                    );
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    return _buildSessionRow(context, filtered[index]);
                   },
                 ),
         ),
@@ -256,11 +201,8 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
     );
   }
 
-  Widget _buildSessionRow(
-    BuildContext context,
-    AiChatSession session,
-    bool isCurrentActive,
-  ) {
+  Widget _buildSessionRow(BuildContext context, AiChatSession session) {
+    final language = controller.activeChatLanguage;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -269,17 +211,10 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
           controller.loadSession(session);
           Get.back();
         },
-        onLongPress: () => _showDeleteSessionDialog(context, session),
-        child: Container(
+        child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 12,
-          ),
-          decoration: BoxDecoration(
-            color: isCurrentActive
-                ? AppColors.blue50
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            vertical: 9,
           ),
           child: Row(
             children: [
@@ -289,28 +224,134 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodySmall.copyWith(
-                    color: isCurrentActive
-                        ? AppColors.blue700
-                        : AppColors.textDark,
-                    fontWeight: isCurrentActive
-                        ? FontWeight.w800
-                        : FontWeight.w600,
-                    fontSize: 14.5,
+                    color: AppColors.textDark,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _showDeleteSessionDialog(context, session),
+              if (session.isPinned) ...[
+                const SizedBox(width: AppSpacing.sm),
+                const Icon(
+                  Icons.push_pin_outlined,
+                  size: 16,
+                  color: AppColors.textMedium,
+                ),
+              ],
+              const SizedBox(width: 4),
+              PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                color: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AppColors.border, width: 1),
+                ),
                 child: const Padding(
                   padding: EdgeInsets.all(4),
                   child: Icon(
-                    Icons.delete_outline_rounded,
-                    size: 18,
-                    color: AppColors.textHint,
+                    Icons.more_horiz_rounded,
+                    size: 20,
+                    color: AppColors.textMedium,
                   ),
                 ),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'pin':
+                      controller.togglePinSession(session);
+                      break;
+                    case 'rename':
+                      _showRenameSessionDialog(context, session);
+                      break;
+                    case 'share':
+                      _shareSession(session, language);
+                      break;
+                    case 'delete':
+                      _showDeleteSessionDialog(context, session);
+                      break;
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'pin',
+                    child: Row(
+                      children: [
+                        Icon(
+                          session.isPinned
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          size: 18,
+                          color: AppColors.textDark,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          session.isPinned
+                              ? (language == 'EN' ? 'Unpin' : 'Lepas Pin')
+                              : 'Pin',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.drive_file_rename_outline_rounded,
+                          size: 18,
+                          color: AppColors.textDark,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Rename',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'share',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.share_outlined,
+                          size: 18,
+                          color: AppColors.textDark,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Share',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: AppColors.red500,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Delete',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.red500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -319,54 +360,86 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
     );
   }
 
-  List<_SessionGroup> _groupSessionsByDate(
-    List<AiChatSession> sessions,
-    String language,
-  ) {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final yesterdayStart = todayStart.subtract(const Duration(days: 1));
-    final weekStart = todayStart.subtract(const Duration(days: 7));
-
-    final today = <AiChatSession>[];
-    final yesterday = <AiChatSession>[];
-    final last7Days = <AiChatSession>[];
-    final older = <AiChatSession>[];
-
-    for (final s in sessions) {
-      if (!s.updatedAt.isBefore(todayStart)) {
-        today.add(s);
-      } else if (!s.updatedAt.isBefore(yesterdayStart)) {
-        yesterday.add(s);
-      } else if (!s.updatedAt.isBefore(weekStart)) {
-        last7Days.add(s);
-      } else {
-        older.add(s);
-      }
+  Future<void> _shareSession(AiChatSession session, String language) async {
+    final buffer = StringBuffer('${session.title}\n\n');
+    for (final msg in session.messages) {
+      final sender = msg.isUser ? 'User' : 'KimiaXplore AI';
+      buffer.writeln('$sender: ${msg.text}');
     }
+    await Clipboard.setData(ClipboardData(text: buffer.toString().trim()));
+    Get.snackbar(
+      'Share',
+      language == 'EN'
+          ? 'Conversation copied to clipboard'
+          : 'Percakapan disalin untuk dibagikan',
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(16),
+    );
+  }
 
-    return [
-      if (today.isNotEmpty)
-        _SessionGroup(
-          label: language == 'EN' ? 'Today' : 'Hari ini',
-          items: today,
+  void _showRenameSessionDialog(BuildContext context, AiChatSession session) {
+    final textController = TextEditingController(text: session.title);
+    final language = controller.activeChatLanguage;
+    Get.dialog(
+      Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
-      if (yesterday.isNotEmpty)
-        _SessionGroup(
-          label: language == 'EN' ? 'Yesterday' : 'Kemarin',
-          items: yesterday,
+        backgroundColor: AppColors.surface,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                language == 'EN' ? 'Rename Chat' : 'Ubah Nama Chat',
+                style: AppTypography.title.copyWith(color: AppColors.textDark),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: textController,
+                autofocus: true,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textDark,
+                ),
+                decoration: InputDecoration(
+                  hintText: language == 'EN'
+                      ? 'Enter chat title'
+                      : 'Masukkan judul chat',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton.outline(
+                      label: 'ai_history_cancel'.tr,
+                      height: 44,
+                      onPressed: () => Get.back(),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: AppButton.primary(
+                      label: language == 'EN' ? 'Save' : 'Simpan',
+                      height: 44,
+                      onPressed: () {
+                        controller.renameSession(session, textController.text);
+                        Get.back();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      if (last7Days.isNotEmpty)
-        _SessionGroup(
-          label: language == 'EN' ? 'Previous 7 days' : '7 hari terakhir',
-          items: last7Days,
-        ),
-      if (older.isNotEmpty)
-        _SessionGroup(
-          label: language == 'EN' ? 'Older' : 'Lebih lama',
-          items: older,
-        ),
-    ];
+      ),
+    );
   }
 
   void _showDeleteSessionDialog(BuildContext context, AiChatSession session) {
@@ -432,73 +505,4 @@ class _AiChatHistoryViewState extends State<AiChatHistoryView> {
       ),
     );
   }
-
-  void _showClearAllDialog(BuildContext context) {
-    Get.dialog(
-      Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        backgroundColor: AppColors.surface,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'ai_history_clear_all'.tr,
-                style: AppTypography.title.copyWith(
-                  color: AppColors.textDark,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'ai_history_clear_all_desc'.tr,
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textMedium,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton.outline(
-                      label: 'ai_history_cancel'.tr,
-                      height: 44,
-                      onPressed: () => Get.back(),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: AppButton(
-                      label: 'ai_history_delete_confirm'.tr,
-                      height: 44,
-                      gradientColors: const [
-                        AppColors.red500,
-                        AppColors.red500,
-                      ],
-                      shadowColor: AppColors.red700,
-                      onPressed: () {
-                        controller.clearAllHistory();
-                        Get.back();
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SessionGroup {
-  final String label;
-  final List<AiChatSession> items;
-
-  const _SessionGroup({required this.label, required this.items});
 }

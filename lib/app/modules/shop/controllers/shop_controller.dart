@@ -147,7 +147,7 @@ class ShopController extends GetxController {
               ? user.email!.split('@').first
               : 'Xplorer');
 
-      await client.from('profiles').upsert({
+      await client.from('user').upsert({
         'id': user.id,
         'email': user.email,
         'name': name,

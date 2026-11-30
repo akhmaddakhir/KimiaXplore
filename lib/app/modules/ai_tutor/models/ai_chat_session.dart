@@ -6,6 +6,7 @@ class AiChatSession {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<AiChatMessage> messages;
+  final bool isPinned;
 
   AiChatSession({
     required this.id,
@@ -13,6 +14,7 @@ class AiChatSession {
     required this.createdAt,
     required this.updatedAt,
     required this.messages,
+    this.isPinned = false,
   });
 
   String get lastMessageSnippet {
@@ -82,6 +84,7 @@ class AiChatSession {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       'messages': messages.map((m) => m.toJson()).toList(),
+      'isPinned': isPinned,
     };
   }
 
@@ -98,6 +101,7 @@ class AiChatSession {
       messages: (json['messages'] as List<dynamic>? ?? [])
           .map((m) => AiChatMessage.fromJson(m as Map<String, dynamic>))
           .toList(),
+      isPinned: json['isPinned'] as bool? ?? false,
     );
   }
 
@@ -107,6 +111,7 @@ class AiChatSession {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<AiChatMessage>? messages,
+    bool? isPinned,
   }) {
     return AiChatSession(
       id: id ?? this.id,
@@ -114,6 +119,7 @@ class AiChatSession {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       messages: messages ?? this.messages,
+      isPinned: isPinned ?? this.isPinned,
     );
   }
 }

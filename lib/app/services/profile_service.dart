@@ -10,7 +10,7 @@ class ProfileService {
     Map<String, String>? onboardingAnswers,
   }) async {
     final existingProfile = await _client
-        .from('profiles')
+        .from('user')
         .select('id, name')
         .eq('id', userId)
         .maybeSingle();
@@ -55,14 +55,14 @@ class ProfileService {
     }
 
     if (existingProfile == null) {
-      await _client.from('profiles').insert({'id': userId, ...profileData});
+      await _client.from('user').insert({'id': userId, ...profileData});
 
       return;
     }
 
     if (existingProfile['name'] == null ||
         (onboardingAnswers != null && onboardingAnswers.isNotEmpty)) {
-      await _client.from('profiles').update(profileData).eq('id', userId);
+      await _client.from('user').update(profileData).eq('id', userId);
     }
   }
 }

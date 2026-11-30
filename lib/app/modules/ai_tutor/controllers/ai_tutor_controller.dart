@@ -147,6 +147,25 @@ class AiTutorController extends GetxController {
     }
   }
 
+  Future<void> togglePinSession(AiChatSession session) async {
+    final updated = session.copyWith(isPinned: !session.isPinned);
+    await _historyService.saveSession(updated);
+    final refreshed = await _historyService.getSessions();
+    sessions.assignAll(refreshed);
+  }
+
+  Future<void> renameSession(AiChatSession session, String newTitle) async {
+    final trimmed = newTitle.trim();
+    if (trimmed.isEmpty) return;
+    final updated = session.copyWith(title: trimmed);
+    await _historyService.saveSession(updated);
+    if (currentSessionId.value == session.id) {
+      currentSessionTitle.value = trimmed;
+    }
+    final refreshed = await _historyService.getSessions();
+    sessions.assignAll(refreshed);
+  }
+
   Future<void> clearAllHistory() async {
     await _historyService.clearAllSessions();
     sessions.clear();
