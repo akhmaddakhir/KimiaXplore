@@ -6,6 +6,7 @@ import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../main/controllers/main_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../widgets/profile_learning_stats.dart';
 import '../widgets/profile_stat_badge_card.dart';
@@ -16,6 +17,10 @@ class ProfileView extends GetView<ProfileController> {
 
   @override
   Widget build(BuildContext context) {
+    if (!Get.isRegistered<ProfileController>()) {
+      Get.put(ProfileController());
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -42,6 +47,8 @@ class ProfileView extends GetView<ProfileController> {
                             onTap: () {
                               if (Navigator.canPop(context)) {
                                 Get.back<void>();
+                              } else if (Get.isRegistered<MainController>()) {
+                                Get.find<MainController>().closeMorePage();
                               }
                             },
                             child: const SizedBox(

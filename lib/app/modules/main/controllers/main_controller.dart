@@ -4,6 +4,7 @@ import '../../profile/controllers/profile_controller.dart';
 
 class MainController extends GetxController {
   final selectedIndex = 0.obs;
+  final activeMorePage = RxnInt();
   final isMoreMenuOpen = false.obs;
 
   void changeTab(int index) {
@@ -17,9 +18,22 @@ class MainController extends GetxController {
     }
 
     isMoreMenuOpen.value = false;
+    activeMorePage.value = null;
     if (selectedIndex.value != index) {
       selectedIndex.value = index;
     }
+  }
+
+  void openMorePage(int pageIndex) {
+    isMoreMenuOpen.value = false;
+    activeMorePage.value = pageIndex;
+    if (pageIndex == 0) {
+      refreshProfile();
+    }
+  }
+
+  void closeMorePage() {
+    activeMorePage.value = null;
   }
 
   void closeMoreMenu() {

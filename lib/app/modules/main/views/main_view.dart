@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
-import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
@@ -12,14 +11,27 @@ import '../../achievement/views/achievement_view.dart';
 import '../../ai_tutor/views/ai_tutor_view.dart';
 import '../../home/views/home_view.dart';
 import '../../lab/views/lab_view.dart';
+import '../../profile/views/profile_view.dart';
 import '../../shop/views/shop_view.dart';
-import '../../teacher_tutor/bindings/teacher_tutor_binding.dart';
 import '../../teacher_tutor/views/teacher_tutor_view.dart';
 
 import '../controllers/main_controller.dart';
 
-class MainView extends GetView<MainController> {
+class MainView extends StatefulWidget {
   const MainView({super.key});
+
+  @override
+  State<MainView> createState() => _MainViewState();
+}
+
+class _MainViewState extends State<MainView>
+    with SingleTickerProviderStateMixin {
+  final MainController controller = Get.find<MainController>();
+
+  late final AnimationController _menuAnimController;
+  late final Animation<Offset> _slideAnimation;
+  late final Animation<double> _fadeAnimation;
+  Worker? _moreMenuWorker;
 
   static const List<Widget> _pages = [
     HomeView(),
@@ -28,126 +40,202 @@ class MainView extends GetView<MainController> {
     ShopView(),
   ];
 
-  void _openProfile() {
-    controller.closeMoreMenu();
-    controller.refreshProfile();
-    Get.toNamed(AppRoutes.profile);
-  }
+  static const List<Widget> _morePages = [
+    ProfileView(),
+    TeacherTutorView(),
+    LabView(),
+  ];
 
-  void _openTeacherTutor() {
-    controller.closeMoreMenu();
-    Get.to(
-      () => const TeacherTutorView(),
-      binding: TeacherTutorBinding(),
+  @override
+  void initState() {
+    super.initState();
+    _menuAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
     );
-  }
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 1),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _menuAnimController,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _menuAnimController,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.easeIn,
+    );
 
-  void _openPracticeCenter() {
-    controller.closeMoreMenu();
-    Get.to(() => const LabView());
+    if (controller.isMoreMenuOpen.value) {
+      _menuAnimController.value = 1.0;
+    }
+
+    _moreMenuWorker = ever<bool>(controller.isMoreMenuOpen, (isOpen) {
+      if (isOpen) {
+        _menuAnimController.forward();
+      } else {
+        _menuAnimController.reverse();
+      }
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Obx(() {
-        final activeTab = controller.selectedIndex.value.clamp(
-          0,
-          _pages.length - 1,
-        );
-        final isMoreOpen = controller.isMoreMenuOpen.value;
+  void dispose() {
+    _moreMenuWorker?.dispose();
+    _menuAnimController.dispose();
+    super.dispose();
+  }
 
-        return Stack(
-          children: [
-            IndexedStack(
-              index: activeTab,
-              children: _pages,
-            ),
-            if (isMoreOpen) ...[
-              // Scrim gelap di atas halaman saat More Option terbuka
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: controller.closeMoreMenu,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    color: AppColors.textDark.withValues(alpha: 0.45),
-                  ),
-                ),
+  void _openProfile() => controller.openMorePage(0);
+
+  void _openTeacherTutor() => controller.openMorePage(1);
+
+  void _openPracticeCenter() => controller.openMorePage(2);
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final activeTab = controller.selectedIndex.value.clamp(
+        0,
+        _pages.length - 1,
+      );
+      final activeMorePage = controller.activeMorePage.value;
+      final isMoreOpen = controller.isMoreMenuOpen.value;
+
+      return PopScope(
+        canPop: !isMoreOpen && activeMorePage == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (isMoreOpen) {
+            controller.closeMoreMenu();
+          } else if (activeMorePage != null) {
+            controller.closeMorePage();
+          }
+        },
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: Stack(
+            children: [
+              IndexedStack(
+                index: activeTab,
+                children: _pages,
               ),
-              // Menu More Option menempel di atas bottom navbar ala Duolingo
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.surface,
-                    border: Border(
-                      top: BorderSide(color: AppColors.border, width: 1.5),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _MoreOptionTile(
-                        icon: ClipOval(
-                          child: SvgPicture.asset(
-                            'assets/images/guest_avatar.svg',
-                            width: 32,
-                            height: 32,
-                            fit: BoxFit.cover,
+              if (activeMorePage != null &&
+                  activeMorePage >= 0 &&
+                  activeMorePage < _morePages.length)
+                Positioned.fill(
+                  child: _morePages[activeMorePage],
+                ),
+              // Scrim & dropdown More Menu dengan animasi naik/turun halus
+              AnimatedBuilder(
+                animation: _menuAnimController,
+                builder: (context, child) {
+                  if (_menuAnimController.isDismissed && !isMoreOpen) {
+                    return const SizedBox.shrink();
+                  }
+                  return IgnorePointer(
+                    ignoring: !isMoreOpen,
+                    child: child,
+                  );
+                },
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: GestureDetector(
+                          onTap: controller.closeMoreMenu,
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            color: AppColors.textDark.withValues(alpha: 0.45),
                           ),
                         ),
-                        label: 'Profile',
-                        onTap: _openProfile,
                       ),
-                      const Divider(
-                        color: AppColors.border,
-                        height: 1,
-                        thickness: 1.5,
-                      ),
-                      _MoreOptionTile(
-                        icon: SvgPicture.asset(
-                          'assets/icons/teachertutor_icon.svg',
-                          width: 32,
-                          height: 32,
-                          fit: BoxFit.contain,
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: ClipRect(
+                        child: SlideTransition(
+                          position: _slideAnimation,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              border: Border(
+                                top: BorderSide(
+                                  color: AppColors.border,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _MoreOptionTile(
+                                  icon: ClipOval(
+                                    child: SvgPicture.asset(
+                                      'assets/images/guest_avatar.svg',
+                                      width: 32,
+                                      height: 32,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                  label: 'Profile',
+                                  onTap: _openProfile,
+                                ),
+                                const Divider(
+                                  color: AppColors.border,
+                                  height: 1,
+                                  thickness: 1.5,
+                                ),
+                                _MoreOptionTile(
+                                  icon: SvgPicture.asset(
+                                    'assets/icons/teachertutor_icon.svg',
+                                    width: 32,
+                                    height: 32,
+                                    fit: BoxFit.contain,
+                                  ),
+                                  label: 'Guru Tutor',
+                                  onTap: _openTeacherTutor,
+                                ),
+                                const Divider(
+                                  color: AppColors.border,
+                                  height: 1,
+                                  thickness: 1.5,
+                                ),
+                                _MoreOptionTile(
+                                  icon: SvgPicture.asset(
+                                    'assets/icons/practice_icon.svg',
+                                    width: 32,
+                                    height: 32,
+                                    fit: BoxFit.contain,
+                                  ),
+                                  label: 'Pusat Latihan',
+                                  onTap: _openPracticeCenter,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        label: 'Guru Tutor',
-                        onTap: _openTeacherTutor,
                       ),
-                      const Divider(
-                        color: AppColors.border,
-                        height: 1,
-                        thickness: 1.5,
-                      ),
-                      _MoreOptionTile(
-                        icon: SvgPicture.asset(
-                          'assets/icons/practice_icon.svg',
-                          width: 32,
-                          height: 32,
-                          fit: BoxFit.contain,
-                        ),
-                        label: 'Pusat Latihan',
-                        onTap: _openPracticeCenter,
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
-          ],
-        );
-      }),
-      bottomNavigationBar: Obx(
-        () => AppBottomNavbar(
-          selectedIndex: controller.selectedIndex.value,
-          isMoreOpen: controller.isMoreMenuOpen.value,
-          onTabSelected: controller.changeTab,
+          ),
+          bottomNavigationBar: AppBottomNavbar(
+            selectedIndex: activeMorePage != null ? -1 : activeTab,
+            isMoreOpen: isMoreOpen,
+            onTabSelected: controller.changeTab,
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
