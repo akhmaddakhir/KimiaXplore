@@ -38,3 +38,9 @@ class QuizQuestionModel {
     };
   }
 }
+
+class OnboardingQuizArguments {
+  final Map<String, String> onboardingAnswers;
+
+  const OnboardingQuizArguments({required this.onboardingAnswers});
+}

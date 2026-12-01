@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../routes/app_routes.dart';
+import '../../quiz/models/quiz_question_model.dart';
 import '../data/onboarding_questions.dart';
 import '../models/onboarding_question.dart';
 
@@ -94,7 +95,7 @@ class OnboardingController extends GetxController {
     }
 
     if (isTransitionPage) {
-      _openRegister();
+      _openPlacementQuiz();
       return;
     }
 
@@ -120,13 +121,15 @@ class OnboardingController extends GetxController {
   }
 
   void completeOnboarding() {
-    _openRegister();
+    _openPlacementQuiz();
   }
 
-  void _openRegister() {
+  void _openPlacementQuiz() {
     Get.toNamed(
-      AppRoutes.register,
-      arguments: Map<String, String>.from(answers),
+      AppRoutes.quiz,
+      arguments: OnboardingQuizArguments(
+        onboardingAnswers: Map<String, String>.from(answers),
+      ),
     );
   }
 

@@ -142,7 +142,9 @@ class QuizResultView extends GetView<QuizController> {
                 const SizedBox(height: AppSpacing.lg),
 
                 AppButton.primary(
-                  label: controller.isRecommended
+                  label: controller.isOnboardingAssessment
+                      ? 'Lanjut Daftar'
+                      : controller.isRecommended
                       ? 'quiz_continue_to_flashcard'.tr
                       : 'quiz_finish'.tr,
                   onPressed: onContinue,

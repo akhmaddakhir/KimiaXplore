@@ -6,6 +6,7 @@ import '../../../routes/app_routes.dart';
 import '../../../services/content_service.dart';
 import '../../../services/learning_progress_service.dart';
 import '../../home/models/topic_model.dart';
+import '../data/quiz_data.dart';
 import '../models/quiz_question_model.dart';
 
 class QuizController extends GetxController {
@@ -32,6 +33,9 @@ class QuizController extends GetxController {
   final selectedAnswers = <int, int>{}.obs;
 
   ActivityEntryPoint entryPoint = ActivityEntryPoint.activity;
+
+  bool isOnboardingAssessment = false;
+  Map<String, String> _onboardingAnswers = {};
 
   bool get isRecommended => entryPoint == ActivityEntryPoint.recommendation;
 
@@ -103,6 +107,19 @@ class QuizController extends GetxController {
       topic.value = arguments;
       loadQuestions();
       _markQuizOpened();
+    } else if (arguments is OnboardingQuizArguments) {
+      isOnboardingAssessment = true;
+      _onboardingAnswers = Map<String, String>.from(
+        arguments.onboardingAnswers,
+      );
+      questions.assignAll(QuizData.onboardingPlacementQuestions);
+      currentQuestionIndex.value = 0;
+      selectedOptionIndex.value = null;
+      selectedAnswers.clear();
+      isAnswerChecked.value = false;
+      isAnswerCorrect.value = false;
+      score.value = 0;
+      isQuizFinished.value = false;
     } else if (arguments is List<QuizQuestionModel>) {
       questions.assignAll(arguments);
       currentQuestionIndex.value = 0;
@@ -165,6 +182,10 @@ class QuizController extends GetxController {
   }
 
   Future<void> _saveQuizCompletion() async {
+    if (isOnboardingAssessment) {
+      return;
+    }
+
     final currentTopic = topic.value;
     final activityId = quizActivityId;
 
@@ -265,6 +286,18 @@ class QuizController extends GetxController {
   }
 
   void finishQuiz() {
+    if (isOnboardingAssessment) {
+      final answers = Map<String, String>.from(_onboardingAnswers);
+      answers.putIfAbsent('chemistry_level', () {
+        if (scorePercentage >= 80) return 'expert';
+        if (scorePercentage >= 60) return 'advanced';
+        if (scorePercentage >= 40) return 'intermediate';
+        return 'beginner';
+      });
+      Get.offNamed(AppRoutes.register, arguments: answers);
+      return;
+    }
+
     final currentTopic = topic.value;
 
     if (isRecommended && currentTopic != null) {

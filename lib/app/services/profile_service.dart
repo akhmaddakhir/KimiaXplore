@@ -33,25 +33,10 @@ class ProfileService {
       'name': resolvedName,
     };
 
-    final discoverySource = onboardingAnswers?['discovery_source'];
     final chemistryLevel = onboardingAnswers?['chemistry_level'];
-    final learningGoal = onboardingAnswers?['learning_goal'];
-    final learningPreference = onboardingAnswers?['learning_preference'];
 
-    if (discoverySource != null) {
-      profileData['source'] = discoverySource;
-    }
-
-    if (chemistryLevel != null) {
+    if (chemistryLevel != null && chemistryLevel.isNotEmpty) {
       profileData['chemistry_level'] = chemistryLevel;
-    }
-
-    if (learningGoal != null) {
-      profileData['learning_goal'] = learningGoal;
-    }
-
-    if (learningPreference != null) {
-      profileData['learning_style'] = learningPreference;
     }
 
     if (existingProfile == null) {

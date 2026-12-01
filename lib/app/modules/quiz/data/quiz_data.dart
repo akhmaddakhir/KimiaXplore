@@ -133,6 +133,64 @@ abstract final class QuizData {
     ],
   };
 
+  static const List<QuizQuestionModel> onboardingPlacementQuestions = [
+    QuizQuestionModel(
+      id: 'placement_q1',
+      question: 'Partikel subatom yang memiliki muatan negatif adalah ...',
+      options: ['Proton', 'Neutron', 'Elektron', 'Inti atom', 'Nukleon'],
+      correctOptionIndex: 2,
+      explanation:
+          'Elektron bermuatan negatif, proton bermuatan positif, dan neutron tidak bermuatan (netral).',
+    ),
+    QuizQuestionModel(
+      id: 'placement_q2',
+      question:
+          'Natrium (Na) memiliki konfigurasi elektron 2, 8, 1. Natrium berada pada golongan berapa dalam tabel periodik?',
+      options: [
+        'Golongan 1',
+        'Golongan 2',
+        'Golongan 13',
+        'Golongan 17',
+        'Golongan 18',
+      ],
+      correctOptionIndex: 0,
+      explanation:
+          'Jumlah elektron valensi (kulit terluar) menentukan golongan utama. Karena memiliki 1 elektron valensi, Na berada pada golongan 1.',
+    ),
+    QuizQuestionModel(
+      id: 'placement_q3',
+      question:
+          'Ikatan yang terbentuk antara ion natrium (Na⁺) dan ion klorida (Cl⁻) pada senyawa NaCl disebut ...',
+      options: [
+        'Ikatan kovalen nonpolar',
+        'Ikatan kovalen polar',
+        'Ikatan logam',
+        'Ikatan ion',
+        'Ikatan hidrogen',
+      ],
+      correctOptionIndex: 3,
+      explanation:
+          'NaCl terbentuk melalui serah terima elektron antara ion positif (Na⁺) dan ion negatif (Cl⁻), yang disebut ikatan ion.',
+    ),
+    QuizQuestionModel(
+      id: 'placement_q4',
+      question: 'Berapakah nilai pH untuk larutan yang bersifat netral pada suhu 25°C?',
+      options: ['0', '5', '7', '10', '14'],
+      correctOptionIndex: 2,
+      explanation:
+          'Skala pH berkisar dari 0 hingga 14. Larutan asam memiliki pH < 7, netral memiliki pH = 7, dan basa memiliki pH > 7.',
+    ),
+    QuizQuestionModel(
+      id: 'placement_q5',
+      question:
+          'Rumus kimia untuk senyawa air yang tersusun dari dua atom hidrogen dan satu atom oksigen adalah ...',
+      options: ['HO', 'H₂O', 'H₂O₂', 'OH⁻', 'H₃O⁺'],
+      correctOptionIndex: 1,
+      explanation:
+          'Satu molekul air terdiri dari dua atom hidrogen (H) yang berikatan kovalen dengan satu atom oksigen (O), ditulis H₂O.',
+    ),
+  ];
+
   static List<QuizQuestionModel> getQuestionsByTopic(String topicId) {
     return questionsByTopic[topicId] ?? [];
   }
