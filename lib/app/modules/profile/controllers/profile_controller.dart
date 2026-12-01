@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../services/achievement_service.dart';
 import '../../../services/content_service.dart';
 import '../../../services/learning_progress_service.dart';
 import '../../../theme/app_colors.dart';
@@ -14,6 +15,7 @@ class ProfileController extends GetxController {
   final SupabaseClient _supabase = Supabase.instance.client;
   final LearningProgressService _progressService = LearningProgressService();
   final ContentService _contentService = ContentService();
+  final AchievementService _achievementService = AchievementService();
 
   final userName = 'Xplorer'.obs;
   final userEmail = ''.obs;
@@ -175,7 +177,9 @@ class ProfileController extends GetxController {
       await _calculateCompletedTopics(progress, topics);
       await _buildActivities(progress, topics);
 
-      totalBadges.value = 0;
+      final achievementResult =
+          await _achievementService.loadUserAchievements();
+      totalBadges.value = achievementResult.unlockedCount;
     } catch (_) {
       _rawProgress.clear();
       quizAccuracy.value = 0;
@@ -307,18 +311,15 @@ class ProfileController extends GetxController {
           (label: 'M4', value: counts[3]),
         ];
       case 'year':
-        const labels = [
-          'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-          'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-        ];
-        final counts = List<int>.filled(12, 0);
+        const labels = ['J-F', 'M-A', 'M-J', 'J-A', 'S-O', 'N-D'];
+        final counts = List<int>.filled(6, 0);
         for (final dt in completedDates) {
           if (dt.year == now.year) {
-            counts[dt.month - 1]++;
+            counts[(dt.month - 1) ~/ 2]++;
           }
         }
         return List.generate(
-          12,
+          6,
           (i) => (label: labels[i], value: counts[i]),
         );
       case 'week':

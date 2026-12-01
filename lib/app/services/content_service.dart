@@ -18,6 +18,12 @@ import '../modules/shop/models/pricing_package_model.dart';
 class ContentService {
   final SupabaseClient _client = Supabase.instance.client;
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  bool _isUuid(String value) => _uuidRegex.hasMatch(value);
+
   String _normalizeTopicSlug(String topicId) {
     if (topicId == 'TPC000001') return 'atomic_structure';
     if (topicId == 'TPC000002') return 'chemical_bonding';
@@ -29,13 +35,14 @@ class ContentService {
   }
 
   // ---------------------------------------------------------------------------
-  // 1. TOPICS (Daftar Topik Pembelajaran Supabase + Fallback HomeTopics)
+  // 1. CHAPTERS (Daftar Bab Pembelajaran Supabase + Fallback HomeTopics)
   // ---------------------------------------------------------------------------
   Future<List<TopicModel>> getTopics() async {
     try {
       final response = await _client
-          .from('topics')
+          .from('chapters')
           .select()
+          .eq('status', 'aktif')
           .order('display_order', ascending: true);
 
       final List<dynamic> data = response as List<dynamic>;
@@ -43,14 +50,16 @@ class ContentService {
       if (data.isNotEmpty) {
         final items = data.map((item) {
           final map = item as Map<String, dynamic>;
-          final slug = map['slug']?.toString() ?? map['topic_code']?.toString() ?? '';
-          final rawLessons = (map['total_materials'] as num?)?.toInt() ?? 1;
-          final total = rawLessons > 0 ? rawLessons : 1;
+          final id = map['id']?.toString() ?? '';
+          final rawUnits = (map['total_units'] as num?)?.toInt() ?? 1;
+          final total = rawUnits > 0 ? rawUnits : 1;
           final diff = map['difficulty']?.toString().toLowerCase();
-          final level = (diff == 'lanjut') ? 'Lanjut' : ((diff == 'menengah') ? 'Menengah' : 'Dasar');
+          final level = (diff == 'lanjut')
+              ? 'Lanjut'
+              : ((diff == 'menengah') ? 'Menengah' : 'Dasar');
 
           return TopicModel(
-            id: slug,
+            id: id,
             title: map['title']?.toString() ?? '',
             description: map['description']?.toString() ?? '',
             level: level,
@@ -59,11 +68,13 @@ class ContentService {
           );
         }).toList();
 
-        debugPrint('[ContentService] Berhasil memuat ${items.length} topik riil dari Supabase');
+        debugPrint(
+          '[ContentService] Berhasil memuat ${items.length} chapters dari Supabase',
+        );
         return items;
       }
     } catch (e) {
-      debugPrint('[ContentService] Error getTopics: $e');
+      debugPrint('[ContentService] Error getTopics (chapters): $e');
     }
 
     return HomeTopics.items;
@@ -73,62 +84,63 @@ class ContentService {
   // 2. MATERIALS (Materi Pembelajaran Supabase + Fallback MaterialData)
   // ---------------------------------------------------------------------------
   Future<MaterialModel?> getMaterial(String topicId) async {
-    try {
-      final isCode = topicId.startsWith('TPC');
-      final response = await _client
-          .from('materials')
-          .select('*, topics!inner(slug, topic_code)')
-          .eq(isCode ? 'topic_code' : 'topics.slug', topicId)
-          .order('display_order', ascending: true);
+    if (_isUuid(topicId)) {
+      try {
+        final response = await _client
+            .from('materials')
+            .select('*, units!inner(chapter_id)')
+            .eq('units.chapter_id', topicId)
+            .eq('status', 'aktif')
+            .order('display_order', ascending: true);
 
-      final List<dynamic> data = response as List<dynamic>;
+        final List<dynamic> data = response as List<dynamic>;
 
-      if (data.isNotEmpty) {
-        final sections = <MaterialSection>[];
+        if (data.isNotEmpty) {
+          final sections = <MaterialSection>[];
 
-        for (final row in data) {
-          final content = row['content'] ?? row['sections'];
-          if (content is List) {
-            for (final s in content) {
-              if (s is Map<String, dynamic>) {
-                final rawParas = s['paragraphs'];
-                List<String> paragraphs;
-                if (rawParas is List) {
-                  paragraphs = rawParas.map((p) => p.toString()).toList();
-                } else if (s['text'] != null) {
-                  paragraphs = [s['text'].toString()];
-                } else {
-                  paragraphs = [];
+          for (final row in data) {
+            final content = row['content'];
+            if (content is List) {
+              for (final s in content) {
+                if (s is Map<String, dynamic>) {
+                  final rawParas = s['paragraphs'];
+                  List<String> paragraphs;
+                  if (rawParas is List) {
+                    paragraphs = rawParas.map((p) => p.toString()).toList();
+                  } else if (s['text'] != null) {
+                    paragraphs = [s['text'].toString()];
+                  } else {
+                    paragraphs = [];
+                  }
+                  sections.add(
+                    MaterialSection(
+                      title: s['title']?.toString() ??
+                          row['title']?.toString() ??
+                          'Materi',
+                      paragraphs: paragraphs,
+                    ),
+                  );
                 }
-                sections.add(
-                  MaterialSection(
-                    title: s['title']?.toString() ??
-                        row['title']?.toString() ??
-                        'Materi',
-                    paragraphs: paragraphs,
-                  ),
-                );
               }
             }
           }
-        }
 
-        if (sections.isNotEmpty) {
-          debugPrint(
-              '[ContentService] Berhasil memuat ${sections.length} seksi materi dari Supabase untuk $topicId');
-          return MaterialModel(topicId: topicId, sections: sections);
+          if (sections.isNotEmpty) {
+            debugPrint(
+              '[ContentService] Berhasil memuat ${sections.length} seksi materi dari Supabase untuk $topicId',
+            );
+            return MaterialModel(topicId: topicId, sections: sections);
+          }
         }
+      } catch (e) {
+        debugPrint('[ContentService] Error getMaterial ($topicId): $e');
       }
-    } catch (e) {
-      debugPrint('[ContentService] Error getMaterial ($topicId): $e');
     }
 
-    // Fallback kurasi lokal agar pengguna selalu mendapatkan materi berkualitas
     final slug = _normalizeTopicSlug(topicId);
     final fallbackMaterial = MaterialData.findByTopicId(slug) ??
         MaterialData.findByTopicId('atomic_structure');
     if (fallbackMaterial != null) {
-      debugPrint('[ContentService] Menggunakan data fallback materi untuk $topicId ($slug)');
       return MaterialModel(
         topicId: topicId,
         sections: fallbackMaterial.sections,
@@ -142,66 +154,66 @@ class ContentService {
   // 3. LESSONS (Sub-modul Materi Supabase + Fallback MaterialLessonData)
   // ---------------------------------------------------------------------------
   Future<List<MaterialLessonModel>> getLessonsByTopic(String topicId) async {
-    try {
-      final isCode = topicId.startsWith('TPC');
-      final response = await _client
-          .from('materials')
-          .select('*, topics!inner(slug, topic_code)')
-          .eq(isCode ? 'topic_code' : 'topics.slug', topicId)
-          .order('display_order', ascending: true);
+    if (_isUuid(topicId)) {
+      try {
+        final response = await _client
+            .from('materials')
+            .select('*, units!inner(chapter_id)')
+            .eq('units.chapter_id', topicId)
+            .eq('status', 'aktif')
+            .order('display_order', ascending: true);
 
-      final List<dynamic> data = response as List<dynamic>;
+        final List<dynamic> data = response as List<dynamic>;
 
-      if (data.isNotEmpty) {
-        int sectionOffset = 0;
-        final lessons = <MaterialLessonModel>[];
+        if (data.isNotEmpty) {
+          int sectionOffset = 0;
+          final lessons = <MaterialLessonModel>[];
 
-        for (final row in data) {
-          final content = row['content'] ?? row['sections'];
-          final sectionCount =
-              (content is List && content.isNotEmpty) ? content.length : 1;
+          for (final row in data) {
+            final content = row['content'];
+            final sectionCount =
+                (content is List && content.isNotEmpty) ? content.length : 1;
 
-          final indexes = List.generate(
-            sectionCount,
-            (index) => sectionOffset + index,
-          );
-          sectionOffset += sectionCount;
+            final indexes = List.generate(
+              sectionCount,
+              (index) => sectionOffset + index,
+            );
+            sectionOffset += sectionCount;
 
-          lessons.add(
-            MaterialLessonModel(
-              id: row['id']?.toString() ?? '${topicId}_${lessons.length}',
-              topicId: topicId,
-              title: row['title']?.toString() ?? 'Materi',
-              description: row['subtitle']?.toString() ??
-                  row['description']?.toString() ??
-                  '',
-              sectionIndexes: indexes,
-            ),
-          );
+            lessons.add(
+              MaterialLessonModel(
+                id: row['id']?.toString() ?? '${topicId}_${lessons.length}',
+                topicId: topicId,
+                title: row['title']?.toString() ?? 'Materi',
+                description: row['description']?.toString() ?? '',
+                sectionIndexes: indexes,
+              ),
+            );
+          }
+
+          if (lessons.isNotEmpty) {
+            return lessons;
+          }
         }
-
-        if (lessons.isNotEmpty) {
-          debugPrint(
-              '[ContentService] Berhasil memuat ${lessons.length} sub-modul materi dari Supabase untuk $topicId');
-          return lessons;
-        }
+      } catch (e) {
+        debugPrint('[ContentService] Error getLessonsByTopic ($topicId): $e');
       }
-    } catch (e) {
-      debugPrint('[ContentService] Error getLessonsByTopic ($topicId): $e');
     }
 
-    // Fallback kurasi lokal sub-modul materi
     final slug = _normalizeTopicSlug(topicId);
     final fallbackLessons = MaterialLessonData.getLessonsByTopic(slug);
     if (fallbackLessons.isNotEmpty) {
-      debugPrint('[ContentService] Menggunakan data fallback sub-modul untuk $topicId ($slug)');
-      return fallbackLessons.map((l) => MaterialLessonModel(
-        id: l.id,
-        topicId: topicId,
-        title: l.title,
-        description: l.description,
-        sectionIndexes: l.sectionIndexes,
-      )).toList();
+      return fallbackLessons
+          .map(
+            (l) => MaterialLessonModel(
+              id: l.id,
+              topicId: topicId,
+              title: l.title,
+              description: l.description,
+              sectionIndexes: l.sectionIndexes,
+            ),
+          )
+          .toList();
     }
 
     return [
@@ -209,7 +221,7 @@ class ContentService {
         id: '${topicId}_default',
         topicId: topicId,
         title: 'Materi Pembelajaran',
-        description: 'Pelajari konsep utama topik ini.',
+        description: 'Pelajari konsep utama bab ini.',
         sectionIndexes: const [0],
       ),
     ];
@@ -219,67 +231,69 @@ class ContentService {
   // 4. QUIZZES (Bank Soal Kuis Supabase + Fallback QuizData)
   // ---------------------------------------------------------------------------
   Future<List<QuizQuestionModel>> getQuizzesByTopic(String topicId) async {
-    try {
-      final isCode = topicId.startsWith('TPC');
-      final response = await _client
-          .from('quizzes')
-          .select(
-              '*, topics!inner(slug, topic_code), quiz_questions(*, quiz_answers(*))')
-          .eq(isCode ? 'topic_code' : 'topics.slug', topicId)
-          .order('display_order', ascending: true);
+    if (_isUuid(topicId)) {
+      try {
+        final response = await _client
+            .from('quizzes')
+            .select(
+              '*, units!inner(chapter_id), quiz_questions(*, quiz_answers(*))',
+            )
+            .eq('units.chapter_id', topicId)
+            .eq('status', 'aktif')
+            .order('created_at', ascending: true);
 
-      final List<dynamic> data = response as List<dynamic>;
+        final List<dynamic> data = response as List<dynamic>;
 
-      if (data.isNotEmpty) {
-        final List<QuizQuestionModel> questions = [];
+        if (data.isNotEmpty) {
+          final List<QuizQuestionModel> questions = [];
 
-        for (final quiz in data) {
-          final rawQuestions = quiz['quiz_questions'] as List<dynamic>?;
-          if (rawQuestions != null) {
-            rawQuestions.sort((a, b) =>
-                ((a['display_order'] as num?) ?? 0)
-                    .compareTo((b['display_order'] as num?) ?? 0));
-
-            for (final q in rawQuestions) {
-              final rawAnswers = (q['quiz_answers'] as List<dynamic>?) ?? [];
-              rawAnswers.sort((a, b) =>
-                  ((a['display_order'] as num?) ?? 0)
-                      .compareTo((b['display_order'] as num?) ?? 0));
-
-              final options = rawAnswers
-                  .map((a) => a['answer_text']?.toString() ?? '')
-                  .toList();
-              final correctIdx =
-                  rawAnswers.indexWhere((a) => a['is_correct'] == true);
-
-              questions.add(
-                QuizQuestionModel(
-                  id: q['id']?.toString() ?? '',
-                  question: q['question_text']?.toString() ?? '',
-                  options: options.isNotEmpty ? options : ['A', 'B', 'C', 'D'],
-                  correctOptionIndex: correctIdx != -1 ? correctIdx : 0,
-                  explanation: q['explanation']?.toString() ?? '',
-                ),
+          for (final quiz in data) {
+            final rawQuestions = quiz['quiz_questions'] as List<dynamic>?;
+            if (rawQuestions != null) {
+              rawQuestions.sort(
+                (a, b) => ((a['display_order'] as num?) ?? 0)
+                    .compareTo((b['display_order'] as num?) ?? 0),
               );
+
+              for (final q in rawQuestions) {
+                final rawAnswers = (q['quiz_answers'] as List<dynamic>?) ?? [];
+                rawAnswers.sort(
+                  (a, b) => ((a['display_order'] as num?) ?? 0)
+                      .compareTo((b['display_order'] as num?) ?? 0),
+                );
+
+                final options = rawAnswers
+                    .map((a) => a['answer_text']?.toString() ?? '')
+                    .toList();
+                final correctIdx =
+                    rawAnswers.indexWhere((a) => a['is_correct'] == true);
+
+                questions.add(
+                  QuizQuestionModel(
+                    id: q['id']?.toString() ?? '',
+                    question: q['question_text']?.toString() ?? '',
+                    options:
+                        options.isNotEmpty ? options : ['A', 'B', 'C', 'D'],
+                    correctOptionIndex: correctIdx != -1 ? correctIdx : 0,
+                    explanation: q['explanation']?.toString() ?? '',
+                  ),
+                );
+              }
             }
           }
-        }
 
-        if (questions.isNotEmpty) {
-          debugPrint(
-              '[ContentService] Berhasil memuat ${questions.length} kuis dari Supabase untuk topik: $topicId');
-          return questions;
+          if (questions.isNotEmpty) {
+            return questions;
+          }
         }
+      } catch (e) {
+        debugPrint('[ContentService] Error getQuizzesByTopic ($topicId): $e');
       }
-    } catch (e) {
-      debugPrint('[ContentService] Error getQuizzesByTopic ($topicId): $e');
     }
 
-    // Fallback kurasi lokal soal kuis interaktif
     final slug = _normalizeTopicSlug(topicId);
     final fallbackQuestions = QuizData.getQuestionsByTopic(slug);
     if (fallbackQuestions.isNotEmpty) {
-      debugPrint('[ContentService] Menggunakan data fallback kuis untuk $topicId ($slug)');
       return fallbackQuestions;
     }
 
@@ -290,55 +304,60 @@ class ContentService {
   // 5. FLASHCARDS (Kartu Hafalan Supabase + Fallback FlashcardData)
   // ---------------------------------------------------------------------------
   Future<List<FlashcardModel>> getFlashcardsByTopic(String topicId) async {
-    try {
-      final isCode = topicId.startsWith('TPC');
-      final response = await _client
-          .from('flashcards')
-          .select('*, topics!inner(slug, topic_code), flashcard_items(*)')
-          .eq(isCode ? 'topic_code' : 'topics.slug', topicId)
-          .order('display_order', ascending: true);
+    if (_isUuid(topicId)) {
+      try {
+        final response = await _client
+            .from('flashcards')
+            .select('*, units!inner(chapter_id), flashcard_items(*)')
+            .eq('units.chapter_id', topicId)
+            .eq('status', 'aktif')
+            .order('created_at', ascending: true);
 
-      final List<dynamic> data = response as List<dynamic>;
+        final List<dynamic> data = response as List<dynamic>;
 
-      if (data.isNotEmpty) {
-        final List<FlashcardModel> cards = [];
+        if (data.isNotEmpty) {
+          final List<FlashcardModel> cards = [];
 
-        for (final set in data) {
-          final rawItems = set['flashcard_items'] as List<dynamic>?;
-          if (rawItems != null) {
-            rawItems.sort((a, b) =>
-                ((a['display_order'] as num?) ?? 0)
-                    .compareTo((b['display_order'] as num?) ?? 0));
-
-            for (final item in rawItems) {
-              cards.add(
-                FlashcardModel(
-                  id: item['id']?.toString() ?? '',
-                  question: item['front_text']?.toString() ?? '',
-                  answer: item['back_text']?.toString() ?? '',
-                  hint: item['hint']?.toString() ?? '',
-                  category: set['title']?.toString() ?? 'Umum',
-                ),
+          for (final set in data) {
+            final rawItems = set['flashcard_items'] as List<dynamic>?;
+            if (rawItems != null) {
+              rawItems.sort(
+                (a, b) => ((a['display_order'] as num?) ?? 0)
+                    .compareTo((b['display_order'] as num?) ?? 0),
               );
+
+              for (final item in rawItems) {
+                cards.add(
+                  FlashcardModel(
+                    id: item['id']?.toString() ?? '',
+                    question: item['question_text']?.toString() ??
+                        item['front_text']?.toString() ??
+                        '',
+                    answer: item['answer_text']?.toString() ??
+                        item['back_text']?.toString() ??
+                        '',
+                    hint: item['hint']?.toString() ?? '',
+                    category: set['title']?.toString() ?? 'Umum',
+                  ),
+                );
+              }
             }
           }
-        }
 
-        if (cards.isNotEmpty) {
-          debugPrint(
-              '[ContentService] Berhasil memuat ${cards.length} flashcard dari Supabase untuk topik: $topicId');
-          return cards;
+          if (cards.isNotEmpty) {
+            return cards;
+          }
         }
+      } catch (e) {
+        debugPrint(
+          '[ContentService] Error getFlashcardsByTopic ($topicId): $e',
+        );
       }
-    } catch (e) {
-      debugPrint('[ContentService] Error getFlashcardsByTopic ($topicId): $e');
     }
 
-    // Fallback kurasi lokal kartu hafalan
     final slug = _normalizeTopicSlug(topicId);
     final fallbackCards = FlashcardData.getFlashcardsByTopic(slug);
     if (fallbackCards.isNotEmpty) {
-      debugPrint('[ContentService] Menggunakan data fallback flashcard untuk $topicId ($slug)');
       return fallbackCards;
     }
 
@@ -352,7 +371,7 @@ class ContentService {
     try {
       final response = await _client
           .from('simulations')
-          .select('*, topics(slug)')
+          .select()
           .order('display_order', ascending: true);
 
       final List<dynamic> data = response as List<dynamic>;
@@ -364,10 +383,16 @@ class ContentService {
           final title = map['title']?.toString() ?? '';
           final isAvail = map['status'] == 'aktif';
           final diff = map['difficulty']?.toString().toLowerCase();
-          final level = (diff == 'lanjut') ? 'Lanjut' : ((diff == 'menengah') ? 'Menengah' : 'Dasar');
+          final level = (diff == 'lanjut')
+              ? 'Lanjut'
+              : ((diff == 'menengah') ? 'Menengah' : 'Dasar');
 
           final localMatch = LabSimulations.items
-              .where((local) => local.title.toLowerCase().contains(title.toLowerCase().split(' ').first))
+              .where(
+                (local) => local.title
+                    .toLowerCase()
+                    .contains(title.toLowerCase().split(' ').first),
+              )
               .firstOrNull;
 
           return SimulationModel(
@@ -381,26 +406,24 @@ class ContentService {
           );
         }).toList();
 
-        debugPrint(
-            '[ContentService] Berhasil memuat ${items.length} simulasi dari Supabase');
         return items;
       }
     } catch (e) {
       debugPrint('[ContentService] Error getSimulations: $e');
     }
 
-    // Engine simulasi lab interaktif lokal (sesuai kebutuhan kode canvas & widget simulasi)
     return LabSimulations.items;
   }
 
   // ---------------------------------------------------------------------------
-  // 7. PACKAGES (Paket Berlangganan Toko Murni dari Database Supabase)
+  // 7. PREMIUM_PACKAGES (Paket Berlangganan Toko dari Database Supabase)
   // ---------------------------------------------------------------------------
   Future<List<PricingPackageModel>> getPackages() async {
     try {
       final response = await _client
-          .from('packages')
+          .from('premium_packages')
           .select()
+          .eq('status', 'aktif')
           .order('display_order', ascending: true);
 
       final List<dynamic> data = response as List<dynamic>;
@@ -410,20 +433,20 @@ class ContentService {
           final map = item as Map<String, dynamic>;
           final rawPrice = (map['price'] as num?)?.toInt() ?? 0;
           final durationMonths = (map['duration_months'] as num?)?.toInt() ?? 1;
-          final code = (map['package_code']?.toString() ?? '').toUpperCase();
+          final name = map['name']?.toString() ?? 'Paket';
+          final lowerName = name.toLowerCase();
 
-          // Jika harga di database masih 0, berikan harga resmi default
           int priceNum = rawPrice;
           int? origNum = (map['original_price'] as num?)?.toInt();
 
           if (priceNum <= 0) {
-            if (code == 'ATOM' || durationMonths == 1) {
+            if (lowerName.contains('atom') || durationMonths == 1) {
               priceNum = 19000;
               origNum = origNum ?? 25000;
-            } else if (code == 'CATALYST' || durationMonths == 3) {
+            } else if (lowerName.contains('catalyst') || durationMonths == 3) {
               priceNum = 49000;
               origNum = origNum ?? 57000;
-            } else if (code == 'QUANTUM' || durationMonths == 12) {
+            } else if (lowerName.contains('quantum') || durationMonths == 12) {
               priceNum = 149000;
               origNum = origNum ?? 228000;
             } else {
@@ -432,8 +455,11 @@ class ContentService {
           }
 
           final priceStr = 'Rp${_formatNumber(priceNum)}';
-          final origStr = (origNum != null && origNum > priceNum) ? 'Rp${_formatNumber(origNum)}' : null;
-          final perMonth = durationMonths > 0 ? (priceNum / durationMonths).round() : priceNum;
+          final origStr = (origNum != null && origNum > priceNum)
+              ? 'Rp${_formatNumber(origNum)}'
+              : null;
+          final perMonth =
+              durationMonths > 0 ? (priceNum / durationMonths).round() : priceNum;
           final perMonthStr = 'Rp${_formatNumber(perMonth)}/bln';
 
           final benefitsRaw = map['benefits'];
@@ -441,12 +467,14 @@ class ContentService {
               ? benefitsRaw.map((b) => b.toString()).toList()
               : [];
 
-          final name = map['name']?.toString() ?? 'Paket';
-          final badge = map['badge']?.toString() ?? (code == 'CATALYST' ? 'Populer' : (code == 'QUANTUM' ? 'Hemat' : null));
-          final isPopular = map['is_popular'] == true || code == 'CATALYST';
+          final isPopular =
+              map['is_popular'] == true || lowerName.contains('catalyst');
+          final badge = isPopular
+              ? 'Populer'
+              : (lowerName.contains('quantum') ? 'Hemat' : null);
 
           return PricingPackageModel(
-            id: map['package_code']?.toString().toLowerCase() ?? map['id']?.toString() ?? '',
+            id: map['id']?.toString() ?? '',
             title: name,
             duration: '$durationMonths Bulan',
             price: priceStr,
@@ -458,12 +486,10 @@ class ContentService {
           );
         }).toList();
 
-        debugPrint(
-            '[ContentService] Berhasil memuat ${items.length} paket langganan dari Supabase');
         return items;
       }
     } catch (e) {
-      debugPrint('[ContentService] Error getPackages: $e');
+      debugPrint('[ContentService] Error getPackages (premium_packages): $e');
     }
 
     return const [

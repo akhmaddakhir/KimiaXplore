@@ -63,20 +63,89 @@ class ProfileQuizAccuracyCard extends GetView<ProfileController> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Obx(
-            () => Text(
-              '${controller.quizAccuracy.value}%',
-              style: AppTypography.heading1.copyWith(
-                color: AppColors.textDark,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+          const SizedBox(height: 14),
+          Center(
+            child: Obx(() {
+              final accuracy = controller.quizAccuracy.value.clamp(0, 100);
+              return SizedBox(
+                width: 92,
+                height: 92,
+                child: CustomPaint(
+                  painter: _QuizAccuracyRingPainter(
+                    progress: accuracy / 100,
+                    activeColor: AppColors.teal,
+                    trackColor: AppColors.border.withValues(alpha: 0.7),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$accuracy%',
+                      style: AppTypography.heading1.copyWith(
+                        color: AppColors.textDark,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
+          const SizedBox(height: 4),
         ],
       ),
     );
+  }
+}
+
+class _QuizAccuracyRingPainter extends CustomPainter {
+  final double progress;
+  final Color activeColor;
+  final Color trackColor;
+
+  const _QuizAccuracyRingPainter({
+    required this.progress,
+    required this.activeColor,
+    required this.trackColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 10.0;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (progress <= 0) {
+      return;
+    }
+
+    final activePaint = Paint()
+      ..color = activeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final sweepAngle = 2 * math.pi * progress.clamp(0.0, 1.0);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      sweepAngle,
+      false,
+      activePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _QuizAccuracyRingPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }
 
@@ -290,7 +359,8 @@ class ProfileUnitChartCard extends GetView<ProfileController> {
                             children: bars.asMap().entries.map((entry) {
                               final idx = entry.key;
                               final bar = entry.value;
-                              final showLabel = bars.length <= 7 || idx.isEven;
+                              final showLabel =
+                                  selected == 'week' ? idx.isEven : true;
                               return Expanded(
                                 child: Text(
                                   showLabel ? bar.label : '',

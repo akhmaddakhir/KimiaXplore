@@ -22,88 +22,89 @@ class ProfileView extends GetView<ProfileController> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          // Bagian atas ala Duolingo: full-bleed hero dengan back, nama, settings, dan avatar dari asset
-          Obx(
-            () => Container(
-              width: double.infinity,
-              color: controller.selectedAvatarBg.value,
-              child: SafeArea(
-                bottom: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xl,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 36, height: 36),
-                          Expanded(
-                            child: Text(
-                              controller.userName.value,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.heading2.copyWith(
-                                color: AppColors.textDark,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+      body: RefreshIndicator(
+        color: AppColors.blue500,
+        onRefresh: controller.loadProfileProgress,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Bagian atas ala Duolingo: full-bleed hero dengan nama, settings, dan avatar dari asset
+              Obx(
+                () => Container(
+                  width: double.infinity,
+                  color: controller.selectedAvatarBg.value,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xl,
+                            vertical: AppSpacing.md,
                           ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              Get.toNamed(AppRoutes.settings);
-                            },
-                            child: const SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: Icon(
-                                  Icons.settings_outlined,
-                                  color: AppColors.textDark,
-                                  size: 26,
+                          child: Row(
+                            children: [
+                              const SizedBox(width: 36, height: 36),
+                              Expanded(
+                                child: Text(
+                                  controller.userName.value,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.heading2.copyWith(
+                                    color: AppColors.textDark,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => Get.to(() => const EditAvatarView()),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 172,
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: SvgPicture.asset(
-                            controller.selectedAvatarAsset.value,
-                            width: 168,
-                            height: 168,
-                            fit: BoxFit.contain,
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  Get.toNamed(AppRoutes.settings);
+                                },
+                                child: const SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Icon(
+                                      Icons.settings_outlined,
+                                      color: AppColors.textDark,
+                                      size: 26,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Get.to(() => const EditAvatarView()),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 172,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: SvgPicture.asset(
+                                controller.selectedAvatarAsset.value,
+                                width: 168,
+                                height: 168,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              color: AppColors.blue500,
-              onRefresh: controller.loadProfileProgress,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
+              Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xl,
                   vertical: AppSpacing.lg,
@@ -121,15 +122,7 @@ class ProfileView extends GetView<ProfileController> {
                               label: 'Streak',
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ProfileStatBadgeCard(
-                              imageAsset: 'assets/icons/streak_icon.svg',
-                              value: '${controller.completedTopics.value}',
-                              label: 'Bab Selesai',
-                            ),
-                          ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: ProfileStatBadgeCard(
                               imageAsset: 'assets/icons/achievement_icon.svg',
@@ -150,9 +143,9 @@ class ProfileView extends GetView<ProfileController> {
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

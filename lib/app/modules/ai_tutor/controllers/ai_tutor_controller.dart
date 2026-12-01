@@ -63,8 +63,7 @@ class AiTutorController extends GetxController {
     final language = chatLanguage.value ?? 'ID';
 
     if (currentSessionId.value == null) {
-      currentSessionId.value =
-          'session_${DateTime.now().millisecondsSinceEpoch}';
+      currentSessionId.value = AiChatHistoryService.generateUuid();
       final clean = text.replaceAll('\n', ' ').trim();
       currentSessionTitle.value =
           clean.length > 35 ? '${clean.substring(0, 32)}...' : clean;
@@ -125,6 +124,7 @@ class AiTutorController extends GetxController {
       createdAt: existingSession?.createdAt ?? DateTime.now(),
       updatedAt: DateTime.now(),
       messages: List<AiChatMessage>.from(messages),
+      isPinned: existingSession?.isPinned ?? false,
     );
 
     await _historyService.saveSession(session);

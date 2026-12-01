@@ -34,56 +34,73 @@ class AchievementView extends GetView<AchievementController> {
               actions: [AppStreakChip()],
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(
-                  top: AppSpacing.sm,
-                  bottom: AppSpacing.xxxl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xl,
-                      ),
-                      child: Text(
-                        'Rekor Pribadi',
-                        style: AppTypography.heading2.copyWith(
-                          color: AppColors.textDark,
-                          fontSize: 19,
+              child: RefreshIndicator(
+                color: AppColors.blue500,
+                onRefresh: controller.loadAchievements,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: AppSpacing.xxxl,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xl,
+                        ),
+                        child: Text(
+                          'Rekor Pribadi',
+                          style: AppTypography.heading2.copyWith(
+                            color: AppColors.textDark,
+                            fontSize: 19,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                      ),
-                      child: Obx(
-                        () => GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: controller.achievements.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: AppSpacing.sm,
-                            mainAxisSpacing: AppSpacing.xs,
-                            mainAxisExtent: 180,
-                          ),
-                          itemBuilder: (context, index) {
-                            final item = controller.achievements[index];
-                            return AchievementBadgeCard(
-                              achievement: item,
-                              onTap: () => Get.to(
-                                () => AchievementDetailView(achievement: item),
+                      const SizedBox(height: AppSpacing.lg),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: Obx(() {
+                          if (controller.isLoading.value &&
+                              controller.achievements.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.blue500,
+                                ),
                               ),
                             );
-                          },
-                        ),
+                          }
+
+                          return GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: controller.achievements.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              crossAxisSpacing: AppSpacing.sm,
+                              mainAxisSpacing: AppSpacing.xs,
+                              mainAxisExtent: 180,
+                            ),
+                            itemBuilder: (context, index) {
+                              final item = controller.achievements[index];
+                              return AchievementBadgeCard(
+                                achievement: item,
+                                onTap: () => Get.to(
+                                  () => AchievementDetailView(achievement: item),
+                                ),
+                              );
+                            },
+                          );
+                        }),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
